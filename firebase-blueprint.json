@@ -1,0 +1,230 @@
+{
+  "entities": {
+    "Article": {
+      "title": "Article",
+      "description": "A blog article covering gadgets, Apple products, AI workflows, or desk setups.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Article headline.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "slug": {
+          "type": "string",
+          "description": "URL-safe identifier slug for the article.",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "excerpt": {
+          "type": "string",
+          "description": "Short summary deck shown on cards and hero.",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "content": {
+          "type": "string",
+          "description": "Full Markdown article body.",
+          "minLength": 1,
+          "maxLength": 60000
+        },
+        "category": {
+          "type": "string",
+          "description": "Primary editorial category.",
+          "enum": ["Apple製品", "ガジェット", "AI活用", "デスク環境"]
+        },
+        "coverImage": {
+          "type": "string",
+          "description": "Cover image path or URL.",
+          "maxLength": 1000
+        },
+        "coverCaption": {
+          "type": "string",
+          "description": "Optional figure caption below cover photo.",
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "description": "Publication workflow status.",
+          "enum": ["draft", "published"]
+        },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "Whether this article is pinned as the lead story on the home page."
+        },
+        "readingMinutes": {
+          "type": "integer",
+          "description": "Estimated reading time in minutes."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 6 short topic tags."
+        },
+        "specs": {
+          "type": "array",
+          "description": "Up to 8 product specification key-value pairs."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the article author.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the author.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "publishedAt": {
+          "type": "string",
+          "description": "ISO date string (YYYY-MM-DD) displayed as the editorial publication date.",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the article was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the article was last updated."
+        }
+      },
+      "required": [
+        "title",
+        "slug",
+        "excerpt",
+        "content",
+        "category",
+        "coverImage",
+        "coverCaption",
+        "status",
+        "isFeatured",
+        "readingMinutes",
+        "tags",
+        "specs",
+        "authorId",
+        "authorName",
+        "publishedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized blog administrator record.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "Verified administrator email.",
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "description": "Administrative role.",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp."
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Public blog branding and sidebar author profile metadata.",
+      "type": "object",
+      "properties": {
+        "siteName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "siteSubtitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorRole": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "authorBio": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "profileCoverImage": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "socialX": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "socialInstagram": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "socialTiktok": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "socialYoutube": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "siteName",
+        "siteSubtitle",
+        "authorName",
+        "authorRole",
+        "authorBio",
+        "profileCoverImage",
+        "socialX",
+        "socialInstagram",
+        "socialTiktok",
+        "socialYoutube",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/articles/{articleId}": {
+      "schema": {
+        "$ref": "#/entities/Article"
+      },
+      "description": "Blog articles collection. Publicly readable when status is published; full read/write restricted to verified blog admins."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Roster of authorized blog administrators."
+    },
+    "/settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/SiteSettings"
+      },
+      "description": "Publicly readable blog configuration and author profile settings; writable only by verified admins."
+    }
+  }
+}

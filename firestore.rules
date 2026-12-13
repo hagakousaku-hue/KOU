@@ -1,0 +1,194 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerifiedUser() && request.auth.token.email == 'hagakousaku@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidTagList(tags) {
+      return tags is list && tags.size() <= 6 && (
+        tags.size() == 0 || (tags[0] is string && tags[0].size() >= 1 && tags[0].size() <= 30)
+      );
+    }
+
+    function isValidSpecList(specs) {
+      return specs is list && specs.size() <= 8 && (
+        specs.size() == 0 || (
+          specs[0] is map &&
+          specs[0].keys().hasAll(['label', 'value']) &&
+          specs[0].keys().hasOnly(['label', 'value']) &&
+          specs[0].label is string && specs[0].label.size() >= 1 && specs[0].label.size() <= 60 &&
+          specs[0].value is string && specs[0].value.size() >= 1 && specs[0].value.size() <= 160
+        )
+      );
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll([
+        'title', 'slug', 'excerpt', 'content', 'category',
+        'coverImage', 'coverCaption', 'status', 'isFeatured',
+        'readingMinutes', 'tags', 'specs', 'authorId', 'authorName',
+        'publishedAt', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'slug', 'excerpt', 'content', 'category',
+        'coverImage', 'coverCaption', 'status', 'isFeatured',
+        'readingMinutes', 'tags', 'specs', 'authorId', 'authorName',
+        'publishedAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+      data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 160 && data.slug.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 400 &&
+      data.content is string && data.content.size() >= 1 && data.content.size() <= 60000 &&
+      data.category in ['Apple製品', 'ガジェット', 'AI活用', 'デスク環境'] &&
+      data.coverImage is string && data.coverImage.size() <= 1000 &&
+      data.coverCaption is string && data.coverCaption.size() <= 240 &&
+      data.status in ['draft', 'published'] &&
+      data.isFeatured is bool &&
+      data.readingMinutes is int && data.readingMinutes >= 1 && data.readingMinutes <= 120 &&
+      isValidTagList(data.tags) &&
+      isValidSpecList(data.specs) &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+      data.publishedAt is string && data.publishedAt.size() >= 1 && data.publishedAt.size() <= 40 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+        'siteName', 'siteSubtitle', 'authorName',
+        'authorRole', 'authorBio', 'profileCoverImage',
+        'socialX', 'socialInstagram', 'socialTiktok', 'socialYoutube',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'siteName', 'siteSubtitle', 'authorName',
+        'authorRole', 'authorBio', 'profileCoverImage',
+        'socialX', 'socialInstagram', 'socialTiktok', 'socialYoutube',
+        'updatedAt'
+      ]) &&
+      data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 60 &&
+      data.siteSubtitle is string && data.siteSubtitle.size() >= 1 && data.siteSubtitle.size() <= 160 &&
+      data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+      data.authorRole is string && data.authorRole.size() >= 1 && data.authorRole.size() <= 80 &&
+      data.authorBio is string && data.authorBio.size() >= 1 && data.authorBio.size() <= 400 &&
+      data.profileCoverImage is string && data.profileCoverImage.size() <= 1000 &&
+      data.socialX is string && data.socialX.size() <= 300 &&
+      data.socialInstagram is string && data.socialInstagram.size() <= 300 &&
+      data.socialTiktok is string && data.socialTiktok.size() <= 300 &&
+      data.socialYoutube is string && data.socialYoutube.size() <= 300 &&
+      data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (isAdmin() || (resource != null && existing().status == 'published'));
+      allow list: if isAdmin() || existing().status == 'published';
+
+      allow create: if isAdmin() &&
+        isValidId(articleId) &&
+        isValidArticle(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(articleId) &&
+        isValidArticle(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Edit full article details
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'slug', 'excerpt', 'content', 'category',
+            'coverImage', 'coverCaption', 'status', 'isFeatured',
+            'readingMinutes', 'tags', 'specs', 'authorName',
+            'publishedAt', 'updatedAt'
+          ]) ||
+          // Action: Toggle publish status
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'publishedAt', 'updatedAt']) ||
+          // Action: Toggle featured status
+          incoming().diff(existing()).affectedKeys().hasOnly(['isFeatured', 'updatedAt'])
+        );
+
+      allow delete: if isAdmin() && isValidId(articleId);
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isBootstrappedOwner() || (isVerifiedUser() && request.auth.uid == userId));
+      allow list: if isBootstrappedOwner();
+      allow create: if isBootstrappedOwner() &&
+        isValidId(userId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isBootstrappedOwner() &&
+        isValidId(userId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
+      allow delete: if isBootstrappedOwner() && isValidId(userId);
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create: if isAdmin() &&
+        isValidId(settingId) &&
+        isValidSiteSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(settingId) &&
+        isValidSiteSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'siteName', 'siteSubtitle', 'authorName',
+          'authorRole', 'authorBio', 'profileCoverImage',
+          'socialX', 'socialInstagram', 'socialTiktok', 'socialYoutube',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}
