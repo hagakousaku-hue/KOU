@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, CheckCheck, ExternalLink, LogOut, Mail, Search } from 'lucide-react';
+import { Bell, CheckCheck, ExternalLink, Mail, Search } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { ArticleCategory, NotificationItem } from '../types/blog';
 
@@ -22,8 +22,6 @@ interface HeaderProps {
   onMarkNotificationRead?: (id: string) => void;
   onMarkAllNotificationsRead?: () => void;
   onOpenNotificationLink?: (linkUrl: string) => void;
-  readerEmail?: string | null;
-  onReaderSignOut?: () => void;
 }
 
 const NAV_ITEMS: Array<{ label: string; value: ArticleCategory | 'すべて' }> = [
@@ -60,8 +58,6 @@ export function Header({
   onMarkNotificationRead,
   onMarkAllNotificationsRead,
   onOpenNotificationLink,
-  readerEmail,
-  onReaderSignOut,
 }: HeaderProps) {
   const isStorefrontLike = route.view === 'storefront' || route.view === 'article';
   const [hoveredItem, setHoveredItem] = useState<ArticleCategory | 'すべて' | null>(null);
@@ -206,22 +202,6 @@ export function Header({
             <Search className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">検索</span>
           </motion.button>
-
-          {readerEmail && onReaderSignOut && (
-            <motion.button
-              type="button"
-              onClick={onReaderSignOut}
-              title={`ログイン中: ${readerEmail}（クリックでログアウト）`}
-              aria-label={`ログイン中 (${readerEmail}) - ログアウト`}
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.97 }}
-              transition={{ duration: 0.14 }}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-red-400 hover:text-red-600 dark:hover:text-red-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">ログアウト</span>
-            </motion.button>
-          )}
 
           {/* Top-Right Notification Bell */}
           <div ref={notifContainerRef} className="relative">

@@ -17,7 +17,6 @@ import {
   fetchAllArticlesAdmin,
   seedStarterArticles,
   toggleArticleFeatured,
-  toggleArticleRequiresLogin,
   toggleArticleStatus,
   updateArticle,
 } from './lib/articles';
@@ -250,22 +249,6 @@ function AdminShell() {
       } else {
         showToast('注目設定を解除しました。');
       }
-    } finally {
-      setActionBusyId(null);
-    }
-  };
-
-  const handleToggleRequiresLogin = async (article: Article) => {
-    setActionBusyId(article.id);
-    try {
-      const nextRequiresLogin = !article.requiresLogin;
-      await toggleArticleRequiresLogin(article.id, nextRequiresLogin);
-      await refreshAdminData();
-      showToast(
-        nextRequiresLogin
-          ? '会員限定（要Googleログイン）に設定しました。'
-          : '会員限定を解除しました（誰でも読めます）。',
-      );
     } finally {
       setActionBusyId(null);
     }
@@ -523,7 +506,6 @@ function AdminShell() {
             onPreviewArticle={(id) => setRoute({ view: 'preview', articleId: id })}
             onToggleStatus={handleToggleStatus}
             onToggleFeatured={handleToggleFeatured}
-            onToggleRequiresLogin={handleToggleRequiresLogin}
             onDuplicateArticle={handleDuplicate}
             onDeleteArticle={handleDelete}
             onSeedStarters={handleSeedStarters}

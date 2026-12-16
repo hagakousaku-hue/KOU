@@ -141,7 +141,6 @@ export function sanitizeArticlePayload(input: ArticleFormInput) {
     coverCaption: clampString(input.coverCaption, ARTICLE_LIMITS.coverCaptionMax),
     status: sanitizeStatus(input.status),
     isFeatured: Boolean(input.isFeatured),
-    requiresLogin: Boolean(input.requiresLogin),
     readingMinutes: calculateReadingMinutes(content),
     tags: sanitizeTags(input.tags),
     specs: sanitizeSpecs(input.specs),
@@ -167,7 +166,6 @@ function mapDocToArticle(id: string, data: DocumentData): Article {
     coverCaption: String(data.coverCaption ?? ''),
     status: sanitizeStatus(String(data.status ?? 'draft')),
     isFeatured: Boolean(data.isFeatured),
-    requiresLogin: Boolean(data.requiresLogin),
     readingMinutes: Number(data.readingMinutes ?? 3),
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
     specs: Array.isArray(data.specs)
@@ -315,21 +313,6 @@ export async function toggleArticleFeatured(
   }
 }
 
-export async function toggleArticleRequiresLogin(
-  articleId: string,
-  requiresLogin: boolean,
-): Promise<void> {
-  const path = `${ARTICLES_COLLECTION}/${articleId}`;
-  try {
-    await updateDoc(doc(db, ARTICLES_COLLECTION, articleId), {
-      requiresLogin,
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
-}
-
 export async function duplicateArticle(
   source: Article,
   authorId: string,
@@ -345,7 +328,6 @@ export async function duplicateArticle(
       coverCaption: source.coverCaption,
       status: 'draft',
       isFeatured: false,
-      requiresLogin: Boolean(source.requiresLogin),
       tags: source.tags,
       specs: source.specs,
       citations: source.citations ?? [],
@@ -383,7 +365,6 @@ export async function seedStarterArticles(
         coverCaption: starter.coverCaption,
         status: starter.status,
         isFeatured: starter.isFeatured,
-        requiresLogin: false,
         tags: starter.tags,
         specs: starter.specs,
         citations: starter.citations ?? [],

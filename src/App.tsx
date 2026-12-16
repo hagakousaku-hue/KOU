@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
-import { ArrowLeft, ExternalLink, Lock, LogIn } from 'lucide-react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
 import { ArticleDetailView } from './components/ArticleDetailView';
 import { BrandLogoLoader } from './components/BrandLogoLoader';
 import { ContactView } from './components/ContactView';
-import { CoverImage } from './components/CoverImage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header, type PublicRoute } from './components/Header';
 import { MaintenanceView } from './components/MaintenanceView';
@@ -14,11 +11,6 @@ import { SiteAnnouncementBar, SiteFooter } from './components/PublicSiteChrome';
 import { StorefrontView } from './components/StorefrontView';
 import { STARTER_ARTICLES } from './data/starterArticles';
 import { fetchPublishedArticles } from './lib/articles';
-import {
-  readerAuth,
-  signInReaderWithGoogle,
-  signOutReader,
-} from './lib/firebase';
 import {
   fetchAllArticleLikes,
   loadLikedArticleIds,
@@ -50,11 +42,6 @@ function PublicBlogShell() {
   const [likedIds, setLikedIds] = useState<string[]>(() => loadLikedArticleIds());
   const [likeBusyIds, setLikeBusyIds] = useState<Record<string, boolean>>({});
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
-
-  const [readerUser, setReaderUser] = useState<User | null>(null);
-  const [readerAuthReady, setReaderAuthReady] = useState(false);
-  const [readerAuthBusy, setReaderAuthBusy] = useState(false);
-  const [readerAuthError, setReaderAuthError] = useState<string | null>(null);
 
   const [route, setRoute] = useState<PublicRoute>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -113,17 +100,6 @@ function PublicBlogShell() {
   useEffect(() => {
     saveLikedArticleIds(likedIds);
   }, [likedIds]);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(readerAuth, (nextUser) => {
-      setReaderUser(nextUser);
-      setReaderAuthReady(true);
-      if (nextUser) {
-        setReaderAuthError(null);
-      }
-    });
-    return unsubscribe;
-  }, []);
 
   const refreshPublicBlogSilently = useCallback(async () => {
     try {
@@ -232,7 +208,6 @@ function PublicBlogShell() {
 
   const navigateToArticle = (articleId: string) => {
     setIsSearchOpen(false);
-    setReaderAuthError(null);
     setRoute({ view: 'article', articleId });
     window.history.replaceState(
       null,
@@ -283,33 +258,6 @@ function PublicBlogShell() {
     }
     if (clean.startsWith('https://') || clean.startsWith('http://') || clean.startsWith('/')) {
       window.location.assign(clean);
-    }
-  };
-
-  const handleReaderGoogleSignIn = async () => {
-    setReaderAuthError(null);
-    setReaderAuthBusy(true);
-    try {
-      await signInReaderWithGoogle();
-    } catch (err) {
-      setReaderAuthError(
-        err instanceof Error && err.message.includes('popup-closed-by-user')
-          ? 'ログインがキャンセルされました。もう一度お試しください。'
-          : 'Googleログインに失敗しました。ポップアップがブロックされていないかご確認ください。改善しない場合は管理者にお問い合わせください。',
-      );
-    } finally {
-      setReaderAuthBusy(false);
-    }
-  };
-
-  const handleReaderSignOut = async () => {
-    setReaderAuthError(null);
-    try {
-      await signOutReader();
-    } catch {
-      setErrorNotice(
-        'ログアウト処理に失敗しました。時間をおいて再度お試しいただくか、管理者にお問い合わせください。',
-      );
     }
   };
 
@@ -372,16 +320,6 @@ function PublicBlogShell() {
   );
 
   const showInitialBrandLoader = isLoadingStorefront || !minSplashElapsed;
-  const isAuthenticatedReader = Boolean(readerUser && !readerUser.isAnonymous);
-  const readerEmail = isAuthenticatedReader
-    ? readerUser?.email || 'ログイン会員'
-    : null;
-  const isLoginGateActive = Boolean(
-    route.view === 'article' &&
-      activeReadingArticle &&
-      activeReadingArticle.requiresLogin &&
-      (!readerAuthReady || !isAuthenticatedReader),
-  );
 
   return (
     <div className="relative min-h-screen flex flex-col bg-white text-[#222222] dark:bg-[#111110] dark:text-[#F2F0EB] transition-colors duration-200">
@@ -416,8 +354,6 @@ function PublicBlogShell() {
             onMarkNotificationRead={handleMarkNotificationRead}
             onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
             onOpenNotificationLink={handleOpenNotificationLink}
-            readerEmail={readerEmail}
-            onReaderSignOut={handleReaderSignOut}
           />
 
           <SiteAnnouncementBar siteSettings={siteSettings} />
@@ -441,122 +377,7 @@ function PublicBlogShell() {
               />
             )}
 
-            {route.view === 'article' &&
-              activeReadingArticle &&
-              isLoginGateActive && (
-                <main className="max-w-2xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
-                  <div className="mb-6">
-                    <button
-                      type="button"
-                      onClick={() => navigateToStorefront()}
-                      className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB] transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft className="w-4 h-4" />
-                      <span>記事一覧へ戻る</span>
-                    </button>
-                  </div>
-
-                  <div className="rounded-2xl border border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#181816] overflow-hidden shadow-xs">
-                    <div className="relative aspect-[16/9] bg-stone-100 dark:bg-stone-900 border-b border-stone-200/70 dark:border-stone-800/70">
-                      <CoverImage
-                        src={activeReadingArticle.coverImage}
-                        alt={activeReadingArticle.title}
-                        category={activeReadingArticle.category}
-                      />
-                    </div>
-
-                    <div className="p-6 sm:p-9">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
-                        <span className="font-semibold text-[#1E40AF] dark:text-[#93C5FD]">
-                          {activeReadingArticle.category}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono-tabular">
-                          {activeReadingArticle.publishedAt}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
-                          <Lock className="w-3.5 h-3.5" />
-                          <span>会員限定記事</span>
-                        </span>
-                      </div>
-
-                      <h1 className="text-xl sm:text-2xl font-bold leading-snug mt-3 text-[#161614] dark:text-[#F2F0EB]">
-                        {activeReadingArticle.title}
-                      </h1>
-
-                      {activeReadingArticle.excerpt && (
-                        <p className="mt-3 text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
-                          {activeReadingArticle.excerpt}
-                        </p>
-                      )}
-
-                      <div className="mt-6 pt-6 border-t border-stone-200/80 dark:border-stone-800/80">
-                        <div className="flex items-start gap-3">
-                          <div className="w-9 h-9 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-amber-400 shrink-0">
-                            <Lock className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <h2 className="text-sm font-bold text-[#161614] dark:text-[#F2F0EB]">
-                              続きを読むにはGoogleログインが必要です
-                            </h2>
-                            <p className="mt-1 text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
-                              この記事はログイン会員限定で公開されています。お持ちのGoogleアカウントでログインすると、そのまま全文をお読みいただけます。
-                            </p>
-                          </div>
-                        </div>
-
-                        {readerAuthError && (
-                          <div className="mt-4 p-3 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300 leading-relaxed">
-                            {readerAuthError}
-                          </div>
-                        )}
-
-                        <div className="mt-5 flex flex-wrap items-center gap-3">
-                          <button
-                            type="button"
-                            disabled={readerAuthBusy}
-                            onClick={handleReaderGoogleSignIn}
-                            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg bg-[#1E40AF] text-white hover:bg-[#1E3A8A] disabled:opacity-60 transition-colors cursor-pointer"
-                          >
-                            <LogIn className="w-4 h-4" />
-                            <span>
-                              {readerAuthBusy
-                                ? 'ログイン中...'
-                                : 'Googleでログインして読む'}
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => navigateToStorefront()}
-                            className="px-4 py-2.5 text-sm font-medium rounded-lg border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                          >
-                            記事一覧へ戻る
-                          </button>
-
-                          {typeof window !== 'undefined' &&
-                            window.self !== window.top && (
-                              <a
-                                href={window.location.href}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
-                              >
-                                <span>別タブで開く</span>
-                                <ExternalLink className="w-3.5 h-3.5" />
-                              </a>
-                            )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </main>
-              )}
-
-            {route.view === 'article' &&
-              activeReadingArticle &&
-              !isLoginGateActive && (
+            {route.view === 'article' && activeReadingArticle && (
                 <ArticleDetailView
                   settings={siteSettings}
                   article={activeReadingArticle}
@@ -571,8 +392,6 @@ function PublicBlogShell() {
                   onOpenArticle={navigateToArticle}
                   onToggleBookmark={handleToggleBookmark}
                   onToggleLike={handleToggleLike}
-                  readerEmail={readerEmail}
-                  onReaderSignOut={handleReaderSignOut}
                 />
               )}
 

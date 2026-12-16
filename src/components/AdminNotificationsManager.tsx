@@ -189,7 +189,7 @@ export function AdminNotificationsManager({
                   title: e.target.value.slice(0, NOTIFICATION_LIMITS.titleMax),
                 })
               }
-              placeholder="例：新着記事を公開しました / 会員限定ガイド追加"
+              placeholder="例：新着記事を公開しました / 注目レビュー追加"
               className="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50 text-[#161614] dark:text-[#F2F0EB] focus:outline-none focus:border-[#1E40AF]"
             />
           </div>
@@ -271,7 +271,6 @@ export function AdminNotificationsManager({
                   <option value="">記事を選んでリンクを自動入力...</option>
                   {publishedArticles.map((article) => (
                     <option key={article.id} value={article.id}>
-                      {article.requiresLogin ? '[ログイン限定] ' : ''}
                       {article.title}
                     </option>
                   ))}

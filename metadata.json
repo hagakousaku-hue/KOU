@@ -1,6 +1,6 @@
 {
   "name": "MONOLITH JOURNAL",
-  "description": "ガジェット、Apple製品、AI活用術を深く丁寧に解説するエディトリアルブログと記事管理スタジオ",
+  "description": "ガジェット、Apple製品、AI活用術を深く丁寧に解説するエディトリアルブログ",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

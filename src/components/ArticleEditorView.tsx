@@ -127,9 +127,6 @@ export function ArticleEditorView({
   const [isFeatured, setIsFeatured] = useState(
     existingArticle?.isFeatured ?? initialDraft?.isFeatured ?? false,
   );
-  const [requiresLogin, setRequiresLogin] = useState(
-    existingArticle?.requiresLogin ?? initialDraft?.requiresLogin ?? false,
-  );
   const [authorName, setAuthorName] = useState(
     existingArticle?.authorName ?? initialDraft?.authorName ?? defaultAuthorName,
   );
@@ -214,7 +211,6 @@ export function ArticleEditorView({
       coverCaption,
       status: existingArticle?.status ?? 'draft',
       isFeatured,
-      requiresLogin,
       readingMinutes: estMinutes,
       tags,
       specs: specs.filter((s) => s.label.trim() && s.value.trim()),
@@ -234,7 +230,6 @@ export function ArticleEditorView({
       coverImage,
       coverCaption,
       isFeatured,
-      requiresLogin,
       estMinutes,
       tags,
       specs,
@@ -735,7 +730,6 @@ export function ArticleEditorView({
         coverCaption,
         status: targetStatus,
         isFeatured,
-        requiresLogin,
         tags,
         specs: specs.filter((s) => s.label.trim() && s.value.trim()),
         citations: cleanedCitations,
@@ -1044,7 +1038,7 @@ export function ArticleEditorView({
                 />
               </div>
 
-              <div className="space-y-2.5 pt-1">
+              <div className="pt-1">
                 <label className="flex items-center gap-2.5 text-xs font-medium text-stone-700 dark:text-stone-300 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1056,19 +1050,6 @@ export function ArticleEditorView({
                     className="w-4 h-4 accent-[#1E40AF] rounded shrink-0"
                   />
                   <span>トップページの注目記事（リードストーリー）として表示する</span>
-                </label>
-
-                <label className="flex items-center gap-2.5 text-xs font-medium text-stone-700 dark:text-stone-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={requiresLogin}
-                    onChange={(e) => {
-                      setRequiresLogin(e.target.checked);
-                      setIsDirty(true);
-                    }}
-                    className="w-4 h-4 accent-[#1E40AF] rounded shrink-0"
-                  />
-                  <span>ログイン後に読める限定記事にする（記事カードは表示し、タップ時にGoogleログインを要求）</span>
                 </label>
               </div>
             </div>

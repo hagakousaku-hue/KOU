@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ListOrdered, Lock } from 'lucide-react';
+import { ListOrdered } from 'lucide-react';
 import {
   ARTICLE_CATEGORIES,
   type Article,
@@ -205,11 +205,8 @@ export function BlogSidebar({
                     <p className="text-xs font-medium leading-snug text-[#161614] dark:text-[#F2F0EB] group-hover:text-[#1E40AF] dark:group-hover:text-[#93C5FD] transition-colors line-clamp-2">
                       {article.title}
                     </p>
-                    <p className="text-[11px] font-mono-tabular text-stone-400 dark:text-stone-500 mt-1 flex items-center gap-1.5">
-                      <span>{article.category} · {article.publishedAt}</span>
-                      {article.requiresLogin && (
-                        <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" aria-label="会員限定" />
-                      )}
+                    <p className="text-[11px] font-mono-tabular text-stone-400 dark:text-stone-500 mt-1">
+                      {article.category} · {article.publishedAt}
                     </p>
                   </div>
                 </button>

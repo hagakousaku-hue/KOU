@@ -8,7 +8,6 @@ import {
   Eye,
   Globe,
   Heart,
-  Lock,
   LogIn,
   LogOut,
   PauseCircle,
@@ -61,7 +60,6 @@ interface AdminStudioViewProps {
   onPreviewArticle: (articleId: string) => void;
   onToggleStatus: (article: Article) => Promise<void>;
   onToggleFeatured: (article: Article) => Promise<void>;
-  onToggleRequiresLogin: (article: Article) => Promise<void>;
   onDuplicateArticle: (article: Article) => Promise<void>;
   onDeleteArticle: (articleId: string) => Promise<void>;
   onSeedStarters: () => Promise<void>;
@@ -96,7 +94,6 @@ export function AdminStudioView({
   onPreviewArticle,
   onToggleStatus,
   onToggleFeatured,
-  onToggleRequiresLogin,
   onDuplicateArticle,
   onDeleteArticle,
   onSeedStarters,
@@ -1347,15 +1344,6 @@ export function AdminStudioView({
                                   </span>
                                 </>
                               )}
-                              {article.requiresLogin && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400">
-                                    <Lock className="w-3 h-3" />
-                                    <span>要ログイン</span>
-                                  </span>
-                                </>
-                              )}
                             </div>
 
                             <h2 className="font-editorial text-base sm:text-lg font-semibold mt-1 text-[#161614] dark:text-[#F2F0EB] truncate">
@@ -1399,25 +1387,6 @@ export function AdminStudioView({
                               }`}
                             />
                             <span>注目</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => onToggleRequiresLogin(article)}
-                            title={
-                              article.requiresLogin
-                                ? '会員限定（要ログイン）を解除'
-                                : 'ログイン後に読める会員限定記事にする'
-                            }
-                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
-                              article.requiresLogin
-                                ? 'border-amber-500/50 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/50 dark:text-amber-300'
-                                : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
-                            }`}
-                          >
-                            <Lock className="w-3.5 h-3.5" />
-                            <span>限定</span>
                           </button>
 
                           <button

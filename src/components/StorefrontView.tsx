@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Clock, ExternalLink, Folder, Lock, Search, X, Youtube } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, ExternalLink, Folder, Search, X, Youtube } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   extractYouTubeVideoId,
@@ -202,6 +202,13 @@ export function StorefrontView({
     return (
       <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-10 pb-20">
         <div className="max-w-xl mx-auto mb-10">
+          <div className="flex flex-col items-center justify-center mb-6">
+            <img
+              src="/assets/aistudio/______________5___1__f4990815.png"
+              alt="KOU Gadget"
+              className="h-10 sm:h-12 w-auto object-contain select-none dark:brightness-125"
+            />
+          </div>
           <div className="relative">
             <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -258,15 +265,6 @@ export function StorefrontView({
                     <Clock className="w-3.5 h-3.5" />
                     <span>{article.publishedAt}</span>
                   </span>
-                  {article.requiresLogin && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
-                        <Lock className="w-3 h-3" />
-                        <span>会員限定</span>
-                      </span>
-                    </>
-                  )}
                   {onToggleLike && (
                     <>
                       <span aria-hidden="true">·</span>
@@ -346,15 +344,6 @@ export function StorefrontView({
                     <Clock className="w-3.5 h-3.5" />
                     <span>{article.publishedAt}</span>
                   </span>
-                  {article.requiresLogin && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
-                        <Lock className="w-3 h-3" />
-                        <span>会員限定</span>
-                      </span>
-                    </>
-                  )}
                   {onToggleLike && (
                     <>
                       <span aria-hidden="true">·</span>
@@ -446,15 +435,6 @@ export function StorefrontView({
                     <Clock className="w-3.5 h-3.5" />
                     <span>{leadArticle.publishedAt}</span>
                   </span>
-                  {leadArticle.requiresLogin && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
-                        <Lock className="w-3 h-3" />
-                        <span>会員限定</span>
-                      </span>
-                    </>
-                  )}
                   {onToggleLike && (
                     <>
                       <span aria-hidden="true">·</span>
@@ -574,15 +554,6 @@ export function StorefrontView({
                             <Clock className="w-3 h-3" />
                             <span>{article.publishedAt}</span>
                           </span>
-                          {article.requiresLogin && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
-                                <Lock className="w-3 h-3" />
-                                <span>会員限定</span>
-                              </span>
-                            </>
-                          )}
                           {onToggleLike && (
                             <>
                               <span aria-hidden="true">·</span>

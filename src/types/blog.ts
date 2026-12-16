@@ -31,7 +31,6 @@ export interface Article {
   coverCaption: string;
   status: ArticleStatus;
   isFeatured: boolean;
-  requiresLogin?: boolean;
   readingMinutes: number;
   tags: string[];
   specs: ArticleSpec[];
@@ -54,7 +53,6 @@ export interface ArticleFormInput {
   coverCaption: string;
   status: ArticleStatus;
   isFeatured: boolean;
-  requiresLogin?: boolean;
   tags: string[];
   specs: ArticleSpec[];
   citations?: ArticleCitation[];
