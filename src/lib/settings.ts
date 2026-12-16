@@ -3,8 +3,10 @@ import {
   DEFAULT_SITE_SETTINGS,
   SITE_SETTINGS_LIMITS,
   type SiteSettings,
+  type YouTubeVideoItem,
 } from '../types/blog';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import { buildYouTubeWatchUrl, extractYouTubeVideoId } from './youtube';
 
 const SETTINGS_DOC_PATH = 'settings/blog';
 
@@ -20,6 +22,79 @@ function sanitizeSafeUrl(val: string, fallback: string): string {
     return clean;
   }
   return fallback;
+}
+
+function sanitizeAnnouncementUrl(val: string): string {
+  const clean = val.trim().slice(0, SITE_SETTINGS_LIMITS.announcementUrlMax);
+  if (!clean) return '';
+  if (
+    clean.startsWith('https://') ||
+    clean.startsWith('http://') ||
+    clean.startsWith('/')
+  ) {
+    return clean;
+  }
+  return '';
+}
+
+function sanitizeContactFormValue(val: string): string {
+  const clean = val.trim().slice(0, SITE_SETTINGS_LIMITS.contactFormUrlMax);
+  if (!clean) return '';
+
+  // Direct formrun ID (e.g. "@kou-g8t43j6TvS3W4Hqb7JtP")
+  if (/^@[a-zA-Z0-9_-]+$/.test(clean)) {
+    return clean;
+  }
+
+  // Extract formrun ID if the user pasted the HTML embed snippet
+  const snippetMatch = clean.match(/data-formrun-form=["'](@[a-zA-Z0-9_-]+)["']/);
+  if (snippetMatch?.[1]) {
+    return snippetMatch[1];
+  }
+
+  if (clean.startsWith('https://') || clean.startsWith('http://')) {
+    return clean;
+  }
+
+  return '';
+}
+
+function sanitizeYouTubeVideos(raw: unknown): YouTubeVideoItem[] {
+  if (!Array.isArray(raw)) return [];
+  const cleaned: YouTubeVideoItem[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const record = item as { title?: unknown; url?: unknown };
+    const rawUrl = typeof record.url === 'string' ? record.url.trim() : '';
+    const videoId = extractYouTubeVideoId(rawUrl);
+    if (!videoId) continue;
+    const title =
+      typeof record.title === 'string'
+        ? record.title.trim().slice(0, SITE_SETTINGS_LIMITS.youtubeVideoTitleMax)
+        : '';
+    cleaned.push({
+      title,
+      url: buildYouTubeWatchUrl(videoId).slice(
+        0,
+        SITE_SETTINGS_LIMITS.youtubeVideoUrlMax,
+      ),
+    });
+    if (cleaned.length >= SITE_SETTINGS_LIMITS.youtubeVideosMaxCount) break;
+  }
+  return cleaned;
+}
+
+function sanitizeSliderInterval(raw: unknown): number {
+  const num = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(num)) {
+    return DEFAULT_SITE_SETTINGS.youtubeSliderIntervalSec;
+  }
+  const rounded = Math.round(num);
+  if (rounded <= 0) return 0;
+  return Math.min(
+    SITE_SETTINGS_LIMITS.youtubeSliderIntervalMaxSec,
+    Math.max(1, rounded),
+  );
 }
 
 export function sanitizeSiteSettings(input: SiteSettings): SiteSettings {
@@ -56,6 +131,20 @@ export function sanitizeSiteSettings(input: SiteSettings): SiteSettings {
     socialInstagram: sanitizeSafeUrl(input.socialInstagram, ''),
     socialTiktok: sanitizeSafeUrl(input.socialTiktok, ''),
     socialYoutube: sanitizeSafeUrl(input.socialYoutube, ''),
+    announcementText: input.announcementText
+      .trim()
+      .slice(0, SITE_SETTINGS_LIMITS.announcementTextMax),
+    announcementUrl: sanitizeAnnouncementUrl(input.announcementUrl),
+    contactSiteUrl: sanitizeSafeUrl(
+      input.contactSiteUrl,
+      DEFAULT_SITE_SETTINGS.contactSiteUrl,
+    ).slice(0, SITE_SETTINGS_LIMITS.contactSiteUrlMax),
+    contactFormUrl: sanitizeContactFormValue(input.contactFormUrl),
+    youtubeVideos: sanitizeYouTubeVideos(input.youtubeVideos),
+    youtubeSliderIntervalSec: sanitizeSliderInterval(
+      input.youtubeSliderIntervalSec,
+    ),
+    sitePaused: Boolean(input.sitePaused),
   };
 }
 
@@ -93,6 +182,33 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
         typeof data.socialYoutube === 'string'
           ? data.socialYoutube
           : DEFAULT_SITE_SETTINGS.socialYoutube,
+      announcementText:
+        typeof data.announcementText === 'string'
+          ? data.announcementText
+          : DEFAULT_SITE_SETTINGS.announcementText,
+      announcementUrl:
+        typeof data.announcementUrl === 'string'
+          ? data.announcementUrl
+          : DEFAULT_SITE_SETTINGS.announcementUrl,
+      contactSiteUrl:
+        typeof data.contactSiteUrl === 'string'
+          ? data.contactSiteUrl
+          : DEFAULT_SITE_SETTINGS.contactSiteUrl,
+      contactFormUrl:
+        typeof data.contactFormUrl === 'string' && data.contactFormUrl.trim()
+          ? data.contactFormUrl
+          : DEFAULT_SITE_SETTINGS.contactFormUrl,
+      youtubeVideos: Array.isArray(data.youtubeVideos)
+        ? sanitizeYouTubeVideos(data.youtubeVideos)
+        : DEFAULT_SITE_SETTINGS.youtubeVideos,
+      youtubeSliderIntervalSec:
+        typeof data.youtubeSliderIntervalSec === 'number'
+          ? sanitizeSliderInterval(data.youtubeSliderIntervalSec)
+          : DEFAULT_SITE_SETTINGS.youtubeSliderIntervalSec,
+      sitePaused:
+        typeof data.sitePaused === 'boolean'
+          ? data.sitePaused
+          : DEFAULT_SITE_SETTINGS.sitePaused,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, SETTINGS_DOC_PATH);

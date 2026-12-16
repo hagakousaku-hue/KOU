@@ -33,7 +33,7 @@
         "category": {
           "type": "string",
           "description": "Primary editorial category.",
-          "enum": ["Apple製品", "ガジェット", "AI活用", "デスク環境"]
+          "enum": ["Apple製品", "ガジェット", "AI活用", "その他"]
         },
         "coverImage": {
           "type": "string",
@@ -54,6 +54,10 @@
           "type": "boolean",
           "description": "Whether this article is pinned as the lead story on the home page."
         },
+        "requiresLogin": {
+          "type": "boolean",
+          "description": "Whether readers must sign in with Google before reading the full article."
+        },
         "readingMinutes": {
           "type": "integer",
           "description": "Estimated reading time in minutes."
@@ -65,6 +69,10 @@
         "specs": {
           "type": "array",
           "description": "Up to 8 product specification key-value pairs."
+        },
+        "citations": {
+          "type": "array",
+          "description": "Optional list of up to 10 reference/citation sources displayed at the bottom of the article."
         },
         "authorId": {
           "type": "string",
@@ -187,6 +195,34 @@
           "type": "string",
           "maxLength": 300
         },
+        "announcementText": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "announcementUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "contactSiteUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "contactFormUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "youtubeVideos": {
+          "type": "array",
+          "description": "Up to 6 featured YouTube videos displayed on the home page."
+        },
+        "youtubeSliderIntervalSec": {
+          "type": "integer",
+          "description": "Auto-advance interval in seconds for the home YouTube slider (0 disables auto-slide, up to 60 seconds)."
+        },
+        "sitePaused": {
+          "type": "boolean",
+          "description": "Whether the public blog is temporarily paused and displaying the maintenance screen."
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time"
@@ -203,8 +239,233 @@
         "socialInstagram",
         "socialTiktok",
         "socialYoutube",
+        "announcementText",
+        "announcementUrl",
+        "contactSiteUrl",
+        "contactFormUrl",
+        "youtubeVideos",
         "updatedAt"
       ]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Compressed image asset uploaded by a blog admin for inline article figures or covers.",
+      "type": "object",
+      "properties": {
+        "dataUrl": {
+          "type": "string",
+          "description": "Base64 raster image Data URL (JPEG, PNG, WebP, or GIF).",
+          "minLength": 20,
+          "maxLength": 700000
+        },
+        "alt": {
+          "type": "string",
+          "description": "Default image caption / alt text.",
+          "maxLength": 200
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp", "image/gif"]
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["dataUrl", "alt", "mimeType", "width", "height", "authorId", "createdAt"]
+    },
+    "ArticleStats": {
+      "title": "ArticleStats",
+      "description": "Public engagement counters (like count) for an individual blog article.",
+      "type": "object",
+      "properties": {
+        "likeCount": {
+          "type": "integer",
+          "description": "Total number of reader likes for the article (non-negative integer)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last like update."
+        }
+      },
+      "required": ["likeCount", "updatedAt"]
+    },
+    "ShopItem": {
+      "title": "ShopItem",
+      "description": "Product or digital content item listed in the blog shop.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "category": {
+          "type": "string",
+          "enum": ["オリジナル", "デジタル", "ガジェット", "その他"]
+        },
+        "price": {
+          "type": "integer",
+          "description": "Price in JPY (0 for free items)."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "purchaseUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "stockStatus": {
+          "type": "string",
+          "enum": ["available", "limited", "sold_out"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "highlights": {
+          "type": "array",
+          "description": "Up to 6 short highlight points."
+        },
+        "isFeatured": {
+          "type": "boolean"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "subtitle",
+        "description",
+        "category",
+        "price",
+        "imageUrl",
+        "purchaseUrl",
+        "stockStatus",
+        "status",
+        "highlights",
+        "isFeatured",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ShopPaymentSettings": {
+      "title": "ShopPaymentSettings",
+      "description": "Storefront checkout configuration and accepted payment method preferences configured by admins.",
+      "type": "object",
+      "properties": {
+        "checkoutMode": {
+          "type": "string",
+          "enum": ["stripe", "inquiry"]
+        },
+        "enableCard": {
+          "type": "boolean"
+        },
+        "enabledCardBrands": {
+          "type": "array",
+          "description": "Enabled card brands among Visa, Mastercard, JCB, American Express, and Diners Club."
+        },
+        "enablePayPay": {
+          "type": "boolean"
+        },
+        "enableApplePay": {
+          "type": "boolean"
+        },
+        "checkoutNotice": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "orderCompleteNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "checkoutMode",
+        "enableCard",
+        "enabledCardBrands",
+        "enablePayPay",
+        "enableApplePay",
+        "checkoutNotice",
+        "orderCompleteNote",
+        "updatedAt"
+      ]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Announcement or update notification displayed in the header bell menu.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "linkUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "body", "linkUrl", "isActive", "authorId", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -225,6 +486,36 @@
         "$ref": "#/entities/SiteSettings"
       },
       "description": "Publicly readable blog configuration and author profile settings; writable only by verified admins."
+    },
+    "/media/{mediaId}": {
+      "schema": {
+        "$ref": "#/entities/MediaAsset"
+      },
+      "description": "Uploaded article images. Publicly gettable by ID for article rendering; listing, creation, and deletion restricted to verified admins."
+    },
+    "/article_stats/{articleId}": {
+      "schema": {
+        "$ref": "#/entities/ArticleStats"
+      },
+      "description": "Public article like counters. Publicly readable and incrementally updatable by +/-1 per operation; deletion restricted to verified admins."
+    },
+    "/shop_items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/ShopItem"
+      },
+      "description": "Shop catalog items. Publicly readable when status is published; full read/write restricted to verified blog admins."
+    },
+    "/shop_payment_settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/ShopPaymentSettings"
+      },
+      "description": "Publicly readable shop payment preferences; writable only by verified blog admins."
+    },
+    "/notifications/{notificationId}": {
+      "schema": {
+        "$ref": "#/entities/NotificationItem"
+      },
+      "description": "Header bell notifications. Publicly readable when isActive is true; full read/write restricted to verified blog admins."
     }
   }
 }

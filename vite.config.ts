@@ -4,6 +4,8 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+const ROOT_DIR = import.meta.dirname;
+
 export default defineConfig(() => {
   return {
     plugins: [
@@ -19,26 +21,51 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(ROOT_DIR, 'dist');
+          const srcAssets = path.resolve(ROOT_DIR, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
         },
       },
+      {
+        name: 'redirect-admin-trailing-slash',
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            if (req.url === '/admin' || req.url?.startsWith('/admin?')) {
+              const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+              res.writeHead(302, { Location: `/admin/${query}` });
+              res.end();
+              return;
+            }
+            next();
+          });
+        },
+        configurePreviewServer(server) {
+          server.middlewares.use((req, res, next) => {
+            if (req.url === '/admin' || req.url?.startsWith('/admin?')) {
+              const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+              res.writeHead(302, { Location: `/admin/${query}` });
+              res.end();
+              return;
+            }
+            next();
+          });
+        },
+      },
     ],
     build: {
       rollupOptions: {
         input: {
-          main: path.resolve(__dirname, 'index.html'),
-          admin: path.resolve(__dirname, 'admin/index.html'),
+          main: path.resolve(ROOT_DIR, 'index.html'),
+          admin: path.resolve(ROOT_DIR, 'admin/index.html'),
         },
       },
     },
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(ROOT_DIR, '.'),
       },
     },
     server: {

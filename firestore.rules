@@ -58,6 +58,20 @@ service cloud.firestore {
       );
     }
 
+    function isValidCitationList(citations) {
+      return citations is list && citations.size() <= 10 && (
+        citations.size() == 0 || (
+          citations[0] is map &&
+          citations[0].keys().hasAll(['source', 'url', 'quote']) &&
+          citations[0].keys().hasOnly(['source', 'url', 'quote']) &&
+          citations[0].source is string && citations[0].source.size() >= 1 && citations[0].source.size() <= 160 &&
+          citations[0].url is string && citations[0].url.size() <= 500 &&
+          (citations[0].url == '' || citations[0].url.matches('^https?://.*')) &&
+          citations[0].quote is string && citations[0].quote.size() <= 400
+        )
+      );
+    }
+
     function isValidArticle(data) {
       return data.keys().hasAll([
         'title', 'slug', 'excerpt', 'content', 'category',
@@ -66,22 +80,24 @@ service cloud.firestore {
         'publishedAt', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
         'title', 'slug', 'excerpt', 'content', 'category',
-        'coverImage', 'coverCaption', 'status', 'isFeatured',
-        'readingMinutes', 'tags', 'specs', 'authorId', 'authorName',
+        'coverImage', 'coverCaption', 'status', 'isFeatured', 'requiresLogin',
+        'readingMinutes', 'tags', 'specs', 'citations', 'authorId', 'authorName',
         'publishedAt', 'createdAt', 'updatedAt'
       ]) &&
       data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
       data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 160 && data.slug.matches('^[a-zA-Z0-9_\\-]+$') &&
       data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 400 &&
       data.content is string && data.content.size() >= 1 && data.content.size() <= 60000 &&
-      data.category in ['Apple製品', 'ガジェット', 'AI活用', 'デスク環境'] &&
+      data.category in ['Apple製品', 'ガジェット', 'AI活用', 'その他'] &&
       data.coverImage is string && data.coverImage.size() <= 1000 &&
       data.coverCaption is string && data.coverCaption.size() <= 240 &&
       data.status in ['draft', 'published'] &&
       data.isFeatured is bool &&
+      (!('requiresLogin' in data) || data.requiresLogin is bool) &&
       data.readingMinutes is int && data.readingMinutes >= 1 && data.readingMinutes <= 120 &&
       isValidTagList(data.tags) &&
       isValidSpecList(data.specs) &&
+      (!('citations' in data) || isValidCitationList(data.citations)) &&
       data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
       data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
       data.publishedAt is string && data.publishedAt.size() >= 1 && data.publishedAt.size() <= 40 &&
@@ -97,16 +113,33 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidYoutubeVideos(videos) {
+      return videos is list && videos.size() <= 6 && (
+        videos.size() == 0 || (
+          videos[0] is map &&
+          videos[0].keys().hasAll(['title', 'url']) &&
+          videos[0].keys().hasOnly(['title', 'url']) &&
+          videos[0].title is string && videos[0].title.size() <= 120 &&
+          videos[0].url is string && videos[0].url.size() >= 1 && videos[0].url.size() <= 300
+        )
+      );
+    }
+
     function isValidSiteSettings(data) {
       return data.keys().hasAll([
         'siteName', 'siteSubtitle', 'authorName',
         'authorRole', 'authorBio', 'profileCoverImage',
         'socialX', 'socialInstagram', 'socialTiktok', 'socialYoutube',
+        'announcementText', 'announcementUrl',
+        'contactSiteUrl', 'contactFormUrl', 'youtubeVideos',
         'updatedAt'
       ]) && data.keys().hasOnly([
         'siteName', 'siteSubtitle', 'authorName',
         'authorRole', 'authorBio', 'profileCoverImage',
         'socialX', 'socialInstagram', 'socialTiktok', 'socialYoutube',
+        'announcementText', 'announcementUrl',
+        'contactSiteUrl', 'contactFormUrl', 'youtubeVideos',
+        'youtubeSliderIntervalSec', 'sitePaused',
         'updatedAt'
       ]) &&
       data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 60 &&
@@ -119,6 +152,121 @@ service cloud.firestore {
       data.socialInstagram is string && data.socialInstagram.size() <= 300 &&
       data.socialTiktok is string && data.socialTiktok.size() <= 300 &&
       data.socialYoutube is string && data.socialYoutube.size() <= 300 &&
+      data.announcementText is string && data.announcementText.size() <= 120 &&
+      data.announcementUrl is string && data.announcementUrl.size() <= 300 &&
+      data.contactSiteUrl is string && data.contactSiteUrl.size() <= 500 &&
+      data.contactFormUrl is string && data.contactFormUrl.size() <= 500 &&
+      isValidYoutubeVideos(data.youtubeVideos) &&
+      (!('youtubeSliderIntervalSec' in data) || (
+        data.youtubeSliderIntervalSec is int &&
+        data.youtubeSliderIntervalSec >= 0 &&
+        data.youtubeSliderIntervalSec <= 60
+      )) &&
+      (!('sitePaused' in data) || data.sitePaused is bool) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll([
+        'dataUrl', 'alt', 'mimeType', 'width', 'height', 'authorId', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'dataUrl', 'alt', 'mimeType', 'width', 'height', 'authorId', 'createdAt'
+      ]) &&
+      data.dataUrl is string &&
+      data.dataUrl.size() >= 20 &&
+      data.dataUrl.size() <= 700000 &&
+      data.dataUrl.matches('^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$') &&
+      data.alt is string && data.alt.size() <= 200 &&
+      data.mimeType in ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] &&
+      data.width is int && data.width >= 1 && data.width <= 4096 &&
+      data.height is int && data.height >= 1 && data.height <= 4096 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidArticleStats(data) {
+      return data.keys().hasAll(['likeCount', 'updatedAt']) &&
+        data.keys().hasOnly(['likeCount', 'updatedAt']) &&
+        data.likeCount is int &&
+        data.likeCount >= 0 &&
+        data.likeCount <= 10000000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHighlightList(highlights) {
+      return highlights is list && highlights.size() <= 6 && (
+        highlights.size() == 0 || (highlights[0] is string && highlights[0].size() >= 1 && highlights[0].size() <= 120)
+      );
+    }
+
+    function isValidShopItem(data) {
+      return data.keys().hasAll([
+        'title', 'subtitle', 'description', 'category', 'price',
+        'imageUrl', 'purchaseUrl', 'stockStatus', 'status',
+        'highlights', 'isFeatured', 'authorId', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'subtitle', 'description', 'category', 'price',
+        'imageUrl', 'purchaseUrl', 'stockStatus', 'status',
+        'highlights', 'isFeatured', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 160 &&
+      data.description is string && data.description.size() >= 1 && data.description.size() <= 2000 &&
+      data.category in ['オリジナル', 'デジタル', 'ガジェット', 'その他'] &&
+      data.price is int && data.price >= 0 && data.price <= 10000000 &&
+      data.imageUrl is string && data.imageUrl.size() <= 1000 &&
+      data.purchaseUrl is string && data.purchaseUrl.size() <= 500 &&
+      (data.purchaseUrl == '' || data.purchaseUrl.matches('^https?://.*')) &&
+      data.stockStatus in ['available', 'limited', 'sold_out'] &&
+      data.status in ['draft', 'published'] &&
+      isValidHighlightList(data.highlights) &&
+      data.isFeatured is bool &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidCardBrandList(brands) {
+      return brands is list && brands.size() <= 5 && (
+        brands.size() == 0 || (
+          brands[0] in ['Visa', 'Mastercard', 'JCB', 'American Express', 'Diners Club']
+        )
+      );
+    }
+
+    function isValidShopPaymentSettings(data) {
+      return data.keys().hasAll([
+        'checkoutMode', 'enableCard', 'enabledCardBrands',
+        'enablePayPay', 'enableApplePay', 'checkoutNotice',
+        'orderCompleteNote', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'checkoutMode', 'enableCard', 'enabledCardBrands',
+        'enablePayPay', 'enableApplePay', 'checkoutNotice',
+        'orderCompleteNote', 'updatedAt'
+      ]) &&
+      data.checkoutMode in ['stripe', 'inquiry'] &&
+      data.enableCard is bool &&
+      isValidCardBrandList(data.enabledCardBrands) &&
+      data.enablePayPay is bool &&
+      data.enableApplePay is bool &&
+      data.checkoutNotice is string && data.checkoutNotice.size() <= 400 &&
+      data.orderCompleteNote is string && data.orderCompleteNote.size() <= 400 &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+        'title', 'body', 'linkUrl', 'isActive', 'authorId', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'body', 'linkUrl', 'isActive', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      data.body is string && data.body.size() <= 500 &&
+      data.linkUrl is string && data.linkUrl.size() <= 300 &&
+      (data.linkUrl == '' || data.linkUrl.matches('^(https?://|/).*')) &&
+      data.isActive is bool &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
 
@@ -143,14 +291,16 @@ service cloud.firestore {
           // Action: Edit full article details
           incoming().diff(existing()).affectedKeys().hasOnly([
             'title', 'slug', 'excerpt', 'content', 'category',
-            'coverImage', 'coverCaption', 'status', 'isFeatured',
-            'readingMinutes', 'tags', 'specs', 'authorName',
+            'coverImage', 'coverCaption', 'status', 'isFeatured', 'requiresLogin',
+            'readingMinutes', 'tags', 'specs', 'citations', 'authorName',
             'publishedAt', 'updatedAt'
           ]) ||
           // Action: Toggle publish status
           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'publishedAt', 'updatedAt']) ||
           // Action: Toggle featured status
-          incoming().diff(existing()).affectedKeys().hasOnly(['isFeatured', 'updatedAt'])
+          incoming().diff(existing()).affectedKeys().hasOnly(['isFeatured', 'updatedAt']) ||
+          // Action: Toggle member-only login requirement
+          incoming().diff(existing()).affectedKeys().hasOnly(['requiresLogin', 'updatedAt'])
         );
 
       allow delete: if isAdmin() && isValidId(articleId);
@@ -186,9 +336,121 @@ service cloud.firestore {
           'siteName', 'siteSubtitle', 'authorName',
           'authorRole', 'authorBio', 'profileCoverImage',
           'socialX', 'socialInstagram', 'socialTiktok', 'socialYoutube',
+          'announcementText', 'announcementUrl',
+          'contactSiteUrl', 'contactFormUrl', 'youtubeVideos',
+          'youtubeSliderIntervalSec', 'sitePaused',
           'updatedAt'
         ]);
       allow delete: if false;
+    }
+
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(mediaId) &&
+        isValidMediaAsset(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(mediaId);
+    }
+
+    match /article_stats/{articleId} {
+      allow get: if isValidId(articleId);
+      allow list: if existing().likeCount >= 0;
+
+      allow create: if isValidId(articleId) &&
+        isValidArticleStats(incoming()) &&
+        incoming().likeCount == 1 &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(articleId) &&
+        isValidArticleStats(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['likeCount', 'updatedAt']) && (
+          // Action: Increment like count by +1
+          incoming().likeCount == existing().likeCount + 1 ||
+          // Action: Decrement like count by -1 (never below 0)
+          (existing().likeCount >= 1 && incoming().likeCount == existing().likeCount - 1)
+        );
+
+      allow delete: if isAdmin() && isValidId(articleId);
+    }
+
+    match /shop_items/{itemId} {
+      allow get: if isValidId(itemId) && (isAdmin() || (resource != null && existing().status == 'published'));
+      allow list: if isAdmin() || existing().status == 'published';
+
+      allow create: if isAdmin() &&
+        isValidId(itemId) &&
+        isValidShopItem(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(itemId) &&
+        isValidShopItem(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'subtitle', 'description', 'category', 'price',
+            'imageUrl', 'purchaseUrl', 'stockStatus', 'status',
+            'highlights', 'isFeatured', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /shop_payment_settings/{settingId} {
+      allow get: if settingId == 'default';
+      allow list: if false;
+      allow create: if isAdmin() &&
+        settingId == 'default' &&
+        isValidShopPaymentSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        settingId == 'default' &&
+        isValidShopPaymentSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'checkoutMode', 'enableCard', 'enabledCardBrands',
+          'enablePayPay', 'enableApplePay', 'checkoutNotice',
+          'orderCompleteNote', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (isAdmin() || (resource != null && existing().isActive == true));
+      allow list: if isAdmin() || existing().isActive == true;
+
+      allow create: if isAdmin() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'body', 'linkUrl', 'isActive', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'isActive', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isAdmin() && isValidId(notificationId);
     }
   }
 }

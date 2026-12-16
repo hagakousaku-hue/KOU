@@ -1,13 +1,32 @@
-import { useMemo, useState } from 'react';
-import { Clock, Folder, Search, X } from 'lucide-react';
-import type { Article, ArticleCategory } from '../types/blog';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Clock, ExternalLink, Folder, Lock, Search, X, Youtube } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import {
+  extractYouTubeVideoId,
+  extractYouTubeVideosFromArticles,
+} from '../lib/youtube';
+import type { Article, ArticleCategory, YouTubeVideoItem } from '../types/blog';
+import { BrandLogoLoader } from './BrandLogoLoader';
 import { CoverImage } from './CoverImage';
+import { LikeButton } from './LikeButton';
+import {
+  EditorialParallaxFrame,
+  EditorialPointerCard,
+} from './PointerMotion';
+import { YouTubeEmbed } from './YouTubeEmbed';
 
 interface StorefrontViewProps {
   articles: Article[];
   isLoading: boolean;
   activeCategory: ArticleCategory | 'すべて';
   isSearchOpen: boolean;
+  youtubeVideos?: YouTubeVideoItem[];
+  youtubeSliderIntervalSec?: number;
+  socialYoutube?: string;
+  likeCounts?: Record<string, number>;
+  likedIds?: string[];
+  likeBusyIds?: Record<string, boolean>;
+  onToggleLike?: (articleId: string) => void;
   onOpenArticle: (articleId: string) => void;
   onCloseSearch: () => void;
 }
@@ -17,26 +36,55 @@ export function StorefrontView({
   isLoading,
   activeCategory,
   isSearchOpen,
+  youtubeVideos = [],
+  youtubeSliderIntervalSec = 5,
+  socialYoutube = '',
+  likeCounts = {},
+  likedIds = [],
+  likeBusyIds = {},
+  onToggleLike,
   onOpenArticle,
   onCloseSearch,
 }: StorefrontViewProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [heroTab, setHeroTab] = useState<'new' | 'popular'>('new');
   const [searchQuery, setSearchQuery] = useState('');
+  const [ytSlideIndex, setYtSlideIndex] = useState(0);
+  const [ytSlideDirection, setYtSlideDirection] = useState<1 | -1>(1);
+  const [ytHoverPaused, setYtHoverPaused] = useState(false);
+  const [ytPlayingVideoId, setYtPlayingVideoId] = useState<string | null>(null);
 
   const leadArticle = useMemo(() => {
     if (articles.length === 0) return null;
+    const featured = articles.filter((a) => a.isFeatured);
+    if (featured.length > 0) {
+      return [...featured].sort((a, b) => {
+        const updatedDiff = (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0);
+        if (updatedDiff !== 0) return updatedDiff;
+        return b.publishedAt.localeCompare(a.publishedAt);
+      })[0];
+    }
     return articles[0];
   }, [articles]);
 
   const rightNewArticles = useMemo(() => {
-    return articles.slice(1, 4);
-  }, [articles]);
+    if (!leadArticle) return [];
+    return articles.filter((a) => a.id !== leadArticle.id).slice(0, 3);
+  }, [articles, leadArticle]);
 
   const rightPopularArticles = useMemo(() => {
-    const featured = articles.filter((a) => a.isFeatured);
-    const rest = articles.filter((a) => !a.isFeatured);
-    return [...featured, ...rest].slice(0, 3);
-  }, [articles]);
+    return [...articles]
+      .sort((a, b) => {
+        const likesDiff = (likeCounts[b.id] ?? 0) - (likeCounts[a.id] ?? 0);
+        if (likesDiff !== 0) return likesDiff;
+        const featuredDiff = Number(b.isFeatured) - Number(a.isFeatured);
+        if (featuredDiff !== 0) return featuredDiff;
+        const updatedDiff = (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0);
+        if (updatedDiff !== 0) return updatedDiff;
+        return b.publishedAt.localeCompare(a.publishedAt);
+      })
+      .slice(0, 3);
+  }, [articles, likeCounts]);
 
   const activeRightList =
     heroTab === 'new' ? rightNewArticles : rightPopularArticles;
@@ -58,27 +106,93 @@ export function StorefrontView({
     );
   }, [articles, searchQuery]);
 
+  const validYoutubeVideos = useMemo(() => {
+    const explicit = youtubeVideos
+      .map((item) => {
+        const videoId = extractYouTubeVideoId(item.url);
+        if (!videoId) return null;
+        return {
+          videoId,
+          title: item.title,
+        };
+      })
+      .filter((v): v is { videoId: string; title: string } => v !== null);
+
+    if (explicit.length > 0) {
+      return explicit;
+    }
+
+    return extractYouTubeVideosFromArticles(articles, 6).map((item) => ({
+      videoId: item.videoId,
+      title: item.title,
+    }));
+  }, [youtubeVideos, articles]);
+
+  const hasCustomYoutubeChannel = useMemo(() => {
+    const clean = socialYoutube.trim();
+    return (
+      (clean.startsWith('https://') || clean.startsWith('http://')) &&
+      clean !== 'https://www.youtube.com/' &&
+      clean !== 'https://youtube.com/'
+    );
+  }, [socialYoutube]);
+
+  const totalYoutubeSlides = validYoutubeVideos.length;
+  const safeYtIndex =
+    totalYoutubeSlides > 0 ? ytSlideIndex % totalYoutubeSlides : 0;
+
+  const goToYoutubeSlide = useCallback(
+    (nextIndex: number, direction: 1 | -1) => {
+      if (totalYoutubeSlides <= 1) return;
+      const wrapped =
+        ((nextIndex % totalYoutubeSlides) + totalYoutubeSlides) %
+        totalYoutubeSlides;
+      setYtSlideDirection(direction);
+      setYtPlayingVideoId(null);
+      setYtSlideIndex(wrapped);
+    },
+    [totalYoutubeSlides],
+  );
+
+  useEffect(() => {
+    if (ytSlideIndex >= totalYoutubeSlides && totalYoutubeSlides > 0) {
+      setYtSlideIndex(0);
+    }
+  }, [ytSlideIndex, totalYoutubeSlides]);
+
+  useEffect(() => {
+    if (
+      totalYoutubeSlides <= 1 ||
+      youtubeSliderIntervalSec <= 0 ||
+      ytHoverPaused ||
+      ytPlayingVideoId !== null ||
+      prefersReducedMotion
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setYtSlideDirection(1);
+      setYtSlideIndex((prev) => (prev + 1) % totalYoutubeSlides);
+    }, youtubeSliderIntervalSec * 1000);
+
+    return () => window.clearInterval(timer);
+  }, [
+    totalYoutubeSlides,
+    youtubeSliderIntervalSec,
+    ytHoverPaused,
+    ytPlayingVideoId,
+    prefersReducedMotion,
+  ]);
+
   if (isLoading) {
     return (
-      <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-12 pb-20" aria-busy="true">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
-          <div className="lg:col-span-6 space-y-4">
-            <div className="aspect-[16/10] bg-stone-200/70 dark:bg-stone-800/70 animate-pulse" />
-            <div className="h-6 w-3/4 bg-stone-200 dark:bg-stone-800 rounded animate-pulse" />
-            <div className="h-10 w-full bg-stone-200 dark:bg-stone-800 rounded animate-pulse" />
-          </div>
-          <div className="lg:col-span-6 space-y-5">
-            {[0, 1, 2].map((idx) => (
-              <div key={idx} className="flex gap-4">
-                <div className="w-44 aspect-[16/10] bg-stone-200/70 dark:bg-stone-800/70 animate-pulse shrink-0" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-5 w-full bg-stone-200 dark:bg-stone-800 rounded animate-pulse" />
-                  <div className="h-4 w-24 bg-stone-200 dark:bg-stone-800 rounded animate-pulse" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+      <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-8 pb-20">
+        <BrandLogoLoader
+          variant="section"
+          label="記事を読み込んでいます"
+          className="rounded-xl"
+        />
       </main>
     );
   }
@@ -120,24 +234,53 @@ export function StorefrontView({
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
             {searchResults.map((article) => (
-              <article key={article.id} className="group">
+              <EditorialPointerCard key={article.id} className="group">
                 <button
                   type="button"
                   onClick={() => onOpenArticle(article.id)}
-                  className="relative block w-full aspect-[16/10] overflow-hidden bg-stone-100 dark:bg-stone-900 cursor-pointer"
+                  className="relative block w-full aspect-video overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800/60 cursor-pointer"
                 >
-                  <CoverImage
-                    src={article.coverImage}
-                    alt={article.title}
-                    category={article.category}
-                    className="transition-transform duration-300 group-hover:scale-[1.02]"
-                  />
-                  <span className="absolute top-0 left-0 bg-black/75 text-white px-2.5 py-1 text-[11px] font-medium inline-flex items-center gap-1">
+                  <EditorialParallaxFrame>
+                    <CoverImage
+                      src={article.coverImage}
+                      alt={article.title}
+                      category={article.category}
+                    />
+                  </EditorialParallaxFrame>
+                </button>
+                <div className="mt-3 flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
+                  <span className="inline-flex items-center gap-1 font-medium text-[#1E40AF] dark:text-[#93C5FD]">
                     <Folder className="w-3 h-3" />
                     <span>{article.category}</span>
                   </span>
-                </button>
-                <h2 className="text-base font-bold leading-snug mt-3.5 text-[#222222] dark:text-[#F2F0EB] line-clamp-2">
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 font-mono-tabular text-stone-400">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>{article.publishedAt}</span>
+                  </span>
+                  {article.requiresLogin && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+                        <Lock className="w-3 h-3" />
+                        <span>会員限定</span>
+                      </span>
+                    </>
+                  )}
+                  {onToggleLike && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <LikeButton
+                        count={likeCounts[article.id] ?? 0}
+                        isLiked={likedIds.includes(article.id)}
+                        isBusy={Boolean(likeBusyIds[article.id])}
+                        variant="inline"
+                        onToggle={() => onToggleLike(article.id)}
+                      />
+                    </>
+                  )}
+                </div>
+                <h2 className="text-base font-bold leading-snug mt-1.5 text-[#222222] dark:text-[#F2F0EB] line-clamp-2">
                   <button
                     type="button"
                     onClick={() => onOpenArticle(article.id)}
@@ -146,11 +289,7 @@ export function StorefrontView({
                     {article.title}
                   </button>
                 </h2>
-                <div className="mt-2 flex items-center gap-1.5 text-xs text-stone-400 font-mono-tabular">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{article.publishedAt}</span>
-                </div>
-              </article>
+              </EditorialPointerCard>
             ))}
           </div>
         )}
@@ -182,25 +321,55 @@ export function StorefrontView({
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
             {categoryArticles.map((article) => (
-              <article key={article.id} className="group">
+              <EditorialPointerCard key={article.id} className="group">
                 <button
                   type="button"
                   onClick={() => onOpenArticle(article.id)}
-                  className="relative block w-full aspect-[16/10] overflow-hidden bg-stone-100 dark:bg-stone-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
+                  className="relative block w-full aspect-video overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800/60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
                 >
-                  <CoverImage
-                    src={article.coverImage}
-                    alt={article.title}
-                    category={article.category}
-                    className="transition-transform duration-300 group-hover:scale-[1.02]"
-                  />
-                  <span className="absolute top-0 left-0 bg-black/75 text-white px-2.5 py-1 text-[11px] font-medium inline-flex items-center gap-1">
+                  <EditorialParallaxFrame>
+                    <CoverImage
+                      src={article.coverImage}
+                      alt={article.title}
+                      category={article.category}
+                    />
+                  </EditorialParallaxFrame>
+                </button>
+
+                <div className="mt-3 flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
+                  <span className="inline-flex items-center gap-1 font-medium text-[#1E40AF] dark:text-[#93C5FD]">
                     <Folder className="w-3 h-3" />
                     <span>{article.category}</span>
                   </span>
-                </button>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 font-mono-tabular text-stone-400 dark:text-stone-500">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>{article.publishedAt}</span>
+                  </span>
+                  {article.requiresLogin && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+                        <Lock className="w-3 h-3" />
+                        <span>会員限定</span>
+                      </span>
+                    </>
+                  )}
+                  {onToggleLike && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <LikeButton
+                        count={likeCounts[article.id] ?? 0}
+                        isLiked={likedIds.includes(article.id)}
+                        isBusy={Boolean(likeBusyIds[article.id])}
+                        variant="inline"
+                        onToggle={() => onToggleLike(article.id)}
+                      />
+                    </>
+                  )}
+                </div>
 
-                <h2 className="text-base font-bold leading-snug mt-3.5 text-[#222222] dark:text-[#F2F0EB] line-clamp-2">
+                <h2 className="text-base font-bold leading-snug mt-1.5 text-[#222222] dark:text-[#F2F0EB] line-clamp-2">
                   <button
                     type="button"
                     onClick={() => onOpenArticle(article.id)}
@@ -213,12 +382,7 @@ export function StorefrontView({
                 <p className="mt-2 text-xs text-stone-500 dark:text-stone-400 leading-relaxed line-clamp-2">
                   {article.excerpt}
                 </p>
-
-                <div className="mt-2.5 flex items-center gap-1.5 text-xs text-stone-400 dark:text-stone-500 font-mono-tabular">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{article.publishedAt}</span>
-                </div>
-              </article>
+              </EditorialPointerCard>
             ))}
           </div>
         )}
@@ -251,31 +415,61 @@ export function StorefrontView({
                 <span aria-hidden="true" className="text-stone-400 text-xs">
                   ＼
                 </span>
-                <span>New Post</span>
+                <span>{leadArticle.isFeatured ? 'Pick Up' : 'New Post'}</span>
                 <span aria-hidden="true" className="text-stone-400 text-xs">
                   ／
                 </span>
               </div>
 
-              <article className="group">
+              <EditorialPointerCard className="group" parallaxRange={12} tiltRange={3.5}>
                 <button
                   type="button"
                   onClick={() => onOpenArticle(leadArticle.id)}
-                  className="relative block w-full aspect-[16/10] overflow-hidden bg-stone-100 dark:bg-stone-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
+                  className="relative block w-full aspect-video overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800/60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
                 >
-                  <CoverImage
-                    src={leadArticle.coverImage}
-                    alt={leadArticle.title}
-                    category={leadArticle.category}
-                    className="transition-transform duration-300 group-hover:scale-[1.02]"
-                  />
-                  <span className="absolute top-0 right-0 bg-black/75 text-white px-2.5 py-1 text-[11px] font-medium inline-flex items-center gap-1.5">
+                  <EditorialParallaxFrame>
+                    <CoverImage
+                      src={leadArticle.coverImage}
+                      alt={leadArticle.title}
+                      category={leadArticle.category}
+                    />
+                  </EditorialParallaxFrame>
+                </button>
+
+                <div className="mt-3.5 flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
+                  <span className="inline-flex items-center gap-1 font-medium text-[#1E40AF] dark:text-[#93C5FD]">
                     <Folder className="w-3 h-3" />
                     <span>{leadArticle.category}</span>
                   </span>
-                </button>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 font-mono-tabular text-stone-400 dark:text-stone-500">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>{leadArticle.publishedAt}</span>
+                  </span>
+                  {leadArticle.requiresLogin && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+                        <Lock className="w-3 h-3" />
+                        <span>会員限定</span>
+                      </span>
+                    </>
+                  )}
+                  {onToggleLike && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <LikeButton
+                        count={likeCounts[leadArticle.id] ?? 0}
+                        isLiked={likedIds.includes(leadArticle.id)}
+                        isBusy={Boolean(likeBusyIds[leadArticle.id])}
+                        variant="inline"
+                        onToggle={() => onToggleLike(leadArticle.id)}
+                      />
+                    </>
+                  )}
+                </div>
 
-                <h2 className="text-base sm:text-lg font-bold leading-snug mt-4 text-[#222222] dark:text-[#F2F0EB] text-balance">
+                <h2 className="text-base sm:text-lg font-bold leading-snug mt-2 text-[#222222] dark:text-[#F2F0EB] text-balance">
                   <button
                     type="button"
                     onClick={() => onOpenArticle(leadArticle.id)}
@@ -288,12 +482,7 @@ export function StorefrontView({
                 <p className="mt-2.5 text-xs sm:text-[13px] text-stone-500 dark:text-stone-400 leading-relaxed line-clamp-2">
                   {leadArticle.excerpt}
                 </p>
-
-                <div className="mt-3 flex items-center gap-1.5 text-xs text-stone-400 dark:text-stone-500 font-mono-tabular">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{leadArticle.publishedAt}</span>
-                </div>
-              </article>
+              </EditorialPointerCard>
             </div>
 
             {/* Right Column: New | Popular Tabbed List */}
@@ -308,70 +497,119 @@ export function StorefrontView({
                   role="tab"
                   aria-selected={heroTab === 'new'}
                   onClick={() => setHeroTab('new')}
-                  className={`pb-2.5 text-sm font-semibold text-center transition-colors cursor-pointer border-b-2 -mb-px ${
+                  className={`relative pb-2.5 text-sm font-semibold text-center transition-colors cursor-pointer ${
                     heroTab === 'new'
-                      ? 'border-[#222222] dark:border-stone-100 text-[#222222] dark:text-stone-100'
-                      : 'border-transparent text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'
+                      ? 'text-[#222222] dark:text-stone-100'
+                      : 'text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'
                   }`}
                 >
-                  New
+                  <span>New</span>
+                  {heroTab === 'new' && (
+                    <motion.span
+                      layoutId="heroTabIndicator"
+                      aria-hidden="true"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#222222] dark:bg-stone-100"
+                    />
+                  )}
                 </button>
                 <button
                   type="button"
                   role="tab"
                   aria-selected={heroTab === 'popular'}
                   onClick={() => setHeroTab('popular')}
-                  className={`pb-2.5 text-sm font-semibold text-center transition-colors cursor-pointer border-b-2 -mb-px ${
+                  className={`relative pb-2.5 text-sm font-semibold text-center transition-colors cursor-pointer ${
                     heroTab === 'popular'
-                      ? 'border-[#222222] dark:border-stone-100 text-[#222222] dark:text-stone-100'
-                      : 'border-transparent text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'
+                      ? 'text-[#222222] dark:text-stone-100'
+                      : 'text-stone-400 hover:text-stone-700 dark:hover:text-stone-300'
                   }`}
                 >
-                  Popular
+                  <span>Popular</span>
+                  {heroTab === 'popular' && (
+                    <motion.span
+                      layoutId="heroTabIndicator"
+                      aria-hidden="true"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#222222] dark:bg-stone-100"
+                    />
+                  )}
                 </button>
               </div>
 
-              <div className="space-y-5">
-                {activeRightList.map((article) => (
-                  <article
-                    key={article.id}
-                    className="flex items-start gap-4 group"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onOpenArticle(article.id)}
-                      className="relative w-36 sm:w-48 aspect-[16/10] shrink-0 overflow-hidden bg-stone-100 dark:bg-stone-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={heroTab}
+                  initial={{ opacity: 0, y: 10, scale: 0.99 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.99 }}
+                  transition={{ duration: 0.19, ease: [0.16, 1, 0.3, 1] }}
+                  className="space-y-5"
+                >
+                  {activeRightList.map((article) => (
+                    <EditorialPointerCard
+                      key={article.id}
+                      className="flex items-start gap-4 group"
                     >
-                      <CoverImage
-                        src={article.coverImage}
-                        alt={article.title}
-                        category={article.category}
-                        className="transition-transform duration-300 group-hover:scale-[1.03]"
-                      />
-                      <span className="absolute top-0 left-0 bg-black/75 text-white px-2 py-0.5 text-[10px] font-medium inline-flex items-center gap-1">
-                        <Folder className="w-2.5 h-2.5" />
-                        <span>{article.category}</span>
-                      </span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenArticle(article.id)}
+                        className="relative block w-40 sm:w-48 aspect-video shrink-0 overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800/60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
+                      >
+                        <EditorialParallaxFrame>
+                          <CoverImage
+                            src={article.coverImage}
+                            alt={article.title}
+                            category={article.category}
+                          />
+                        </EditorialParallaxFrame>
+                        <span className="absolute top-0 left-0 inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium tracking-wide bg-[#161614]/50 text-[#F8F7F4] dark:bg-[#111110]/55 dark:text-[#F2F0EB] backdrop-blur-sm">
+                          <Folder className="w-2.5 h-2.5 shrink-0" />
+                          <span>{article.category}</span>
+                        </span>
+                      </button>
 
-                    <div className="min-w-0 flex-1 pt-0.5">
-                      <h3 className="text-sm sm:text-[15px] font-bold leading-snug text-[#222222] dark:text-[#F2F0EB] line-clamp-2">
-                        <button
-                          type="button"
-                          onClick={() => onOpenArticle(article.id)}
-                          className="text-left hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors cursor-pointer"
-                        >
-                          {article.title}
-                        </button>
-                      </h3>
-                      <div className="mt-2 flex items-center gap-1.5 text-xs text-stone-400 dark:text-stone-500 font-mono-tabular">
-                        <Clock className="w-3.5 h-3.5" />
-                        <span>{article.publishedAt}</span>
+                      <div className="min-w-0 flex-1 pt-0.5">
+                        <div className="flex items-center gap-2 text-[11px] text-stone-500 dark:text-stone-400 mb-1">
+                          <span className="inline-flex items-center gap-1 font-mono-tabular text-stone-400 dark:text-stone-500">
+                            <Clock className="w-3 h-3" />
+                            <span>{article.publishedAt}</span>
+                          </span>
+                          {article.requiresLogin && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+                                <Lock className="w-3 h-3" />
+                                <span>会員限定</span>
+                              </span>
+                            </>
+                          )}
+                          {onToggleLike && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <LikeButton
+                                count={likeCounts[article.id] ?? 0}
+                                isLiked={likedIds.includes(article.id)}
+                                isBusy={Boolean(likeBusyIds[article.id])}
+                                variant="inline"
+                                onToggle={() => onToggleLike(article.id)}
+                              />
+                            </>
+                          )}
+                        </div>
+                        <h3 className="text-sm sm:text-[15px] font-bold leading-snug text-[#222222] dark:text-[#F2F0EB] line-clamp-2">
+                          <button
+                            type="button"
+                            onClick={() => onOpenArticle(article.id)}
+                            className="text-left hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors cursor-pointer"
+                          >
+                            {article.title}
+                          </button>
+                        </h3>
                       </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
+                    </EditorialPointerCard>
+                  ))}
+                </motion.div>
+              </AnimatePresence>
             </div>
           </div>
         </section>
@@ -380,6 +618,211 @@ export function StorefrontView({
           公開中の記事がありません。
         </p>
       )}
+
+      <section
+        aria-label="YouTube動画"
+        className="mt-16 pt-14 border-t border-stone-200/70 dark:border-stone-800/70"
+      >
+        <div className="relative text-center mb-10">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#222222] dark:text-[#F2F0EB]">
+            YouTube
+          </h2>
+          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+            動画レビュー
+          </p>
+          <div
+            aria-hidden="true"
+            className="w-8 h-px bg-stone-400 dark:bg-stone-600 mx-auto mt-3.5"
+          />
+          {validYoutubeVideos.length > 1 && hasCustomYoutubeChannel && (
+            <div className="mt-4 sm:mt-0 sm:absolute sm:right-0 sm:top-1/2 sm:-translate-y-1/2">
+              <a
+                href={socialYoutube}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 dark:text-stone-400 hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors whitespace-nowrap"
+              >
+                <span>YouTubeチャンネルを見る</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          )}
+        </div>
+
+        {validYoutubeVideos.length === 1 ? (
+          <div className="max-w-2xl mx-auto">
+            <EditorialPointerCard key={validYoutubeVideos[0].videoId}>
+              <YouTubeEmbed
+                videoId={validYoutubeVideos[0].videoId}
+                caption={validYoutubeVideos[0].title}
+                variant="card"
+                action={
+                  hasCustomYoutubeChannel ? (
+                    <a
+                      href={socialYoutube}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 dark:text-stone-400 hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors whitespace-nowrap"
+                    >
+                      <span>YouTubeチャンネルを見る</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  ) : undefined
+                }
+              />
+            </EditorialPointerCard>
+          </div>
+        ) : validYoutubeVideos.length > 1 ? (
+          <div
+            className="max-w-2xl mx-auto"
+            onMouseEnter={() => setYtHoverPaused(true)}
+            onMouseLeave={() => setYtHoverPaused(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                goToYoutubeSlide(safeYtIndex - 1, -1);
+              } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                goToYoutubeSlide(safeYtIndex + 1, 1);
+              }
+            }}
+          >
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => goToYoutubeSlide(safeYtIndex - 1, -1)}
+                aria-label="前のYouTube動画"
+                className="hidden md:flex items-center justify-center w-10 h-10 rounded-full border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] text-stone-700 dark:text-stone-200 hover:border-[#1E40AF] hover:text-[#1E40AF] dark:hover:border-[#93C5FD] dark:hover:text-[#93C5FD] shadow-xs transition-colors absolute -left-14 top-[42%] -translate-y-1/2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => goToYoutubeSlide(safeYtIndex + 1, 1)}
+                aria-label="次のYouTube動画"
+                className="hidden md:flex items-center justify-center w-10 h-10 rounded-full border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] text-stone-700 dark:text-stone-200 hover:border-[#1E40AF] hover:text-[#1E40AF] dark:hover:border-[#93C5FD] dark:hover:text-[#93C5FD] shadow-xs transition-colors absolute -right-14 top-[42%] -translate-y-1/2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+
+              <div className="overflow-hidden">
+                <AnimatePresence mode="wait" initial={false}>
+                  {(() => {
+                    const activeVideo = validYoutubeVideos[safeYtIndex];
+                    return (
+                      <motion.div
+                        key={`${activeVideo.videoId}-${safeYtIndex}`}
+                        initial={
+                          prefersReducedMotion
+                            ? { opacity: 1 }
+                            : { opacity: 0, x: ytSlideDirection * 32 }
+                        }
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={
+                          prefersReducedMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, x: ytSlideDirection * -32 }
+                        }
+                        transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+                      >
+                        <EditorialPointerCard>
+                          <YouTubeEmbed
+                            videoId={activeVideo.videoId}
+                            caption={activeVideo.title}
+                            variant="card"
+                            onPlayStart={() =>
+                              setYtPlayingVideoId(activeVideo.videoId)
+                            }
+                          />
+                        </EditorialPointerCard>
+                      </motion.div>
+                    );
+                  })()}
+                </AnimatePresence>
+              </div>
+            </div>
+
+            {/* Slider Controls & Indicators */}
+            <div className="mt-5 flex items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={() => goToYoutubeSlide(safeYtIndex - 1, -1)}
+                aria-label="前のYouTube動画"
+                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] text-stone-700 dark:text-stone-300 hover:border-[#1E40AF] hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors whitespace-nowrap shrink-0 cursor-pointer md:invisible"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>前へ</span>
+              </button>
+
+              <div className="flex items-center gap-2.5">
+                <div
+                  role="tablist"
+                  aria-label="YouTube動画スライド"
+                  className="flex items-center gap-1.5"
+                >
+                  {validYoutubeVideos.map((video, idx) => {
+                    const isSelected = idx === safeYtIndex;
+                    return (
+                      <button
+                        key={`${video.videoId}-${idx}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        aria-label={`${idx + 1}本目の動画: ${video.title || 'YouTube動画'}`}
+                        onClick={() =>
+                          goToYoutubeSlide(idx, idx >= safeYtIndex ? 1 : -1)
+                        }
+                        className={`h-2 rounded-full transition-all cursor-pointer ${
+                          isSelected
+                            ? 'w-6 bg-[#1E40AF] dark:bg-[#93C5FD]'
+                            : 'w-2 bg-stone-300 dark:bg-stone-700 hover:bg-stone-400 dark:hover:bg-stone-500'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+                <span className="text-[11px] font-mono-tabular text-stone-500 dark:text-stone-400 whitespace-nowrap">
+                  {safeYtIndex + 1} / {validYoutubeVideos.length}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => goToYoutubeSlide(safeYtIndex + 1, 1)}
+                aria-label="次のYouTube動画"
+                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] text-stone-700 dark:text-stone-300 hover:border-[#1E40AF] hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors whitespace-nowrap shrink-0 cursor-pointer md:invisible"
+              >
+                <span>次へ</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="max-w-xl mx-auto rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-stone-50/70 dark:bg-[#161614] px-6 py-10 text-center">
+            <div className="w-11 h-11 rounded-full bg-white dark:bg-[#181816] border border-stone-200/80 dark:border-stone-700/80 mx-auto flex items-center justify-center text-[#161614] dark:text-[#F2F0EB]">
+              <Youtube className="w-5 h-5" />
+            </div>
+            <p className="mt-4 text-sm font-bold text-[#222222] dark:text-[#F2F0EB]">
+              KOU Gadget YouTube
+            </p>
+            <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
+              YouTube動画URLを登録すると、ここにシンプルな16:9プレイヤーが並びます。
+            </p>
+            {hasCustomYoutubeChannel && (
+              <a
+                href={socialYoutube}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] text-[#161614] dark:text-[#F2F0EB] hover:border-[#1E40AF] hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors"
+              >
+                <span>YouTubeチャンネルを見る</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
+          </div>
+        )}
+      </section>
     </main>
   );
 }

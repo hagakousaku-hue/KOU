@@ -1,17 +1,24 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
   Check,
-  Copy,
+  ExternalLink,
   ListOrdered,
+  Lock,
+  LogOut,
   Share2,
 } from 'lucide-react';
 import type { Article, ArticleCategory, SiteSettings } from '../types/blog';
+import { ArticleCitations } from './ArticleCitations';
 import { BlogSidebar, extractMarkdownHeadings } from './BlogSidebar';
 import { CoverImage } from './CoverImage';
+import { LikeButton } from './LikeButton';
+import { MarkdownBody } from './MarkdownBody';
+import {
+  EditorialParallaxFrame,
+  EditorialPointerCard,
+} from './PointerMotion';
 
 interface ArticleDetailViewProps {
   settings: SiteSettings;
@@ -19,58 +26,17 @@ interface ArticleDetailViewProps {
   allArticles: Article[];
   relatedArticles: Article[];
   isBookmarked: boolean;
+  likeCount?: number;
+  isLiked?: boolean;
+  isLikeBusy?: boolean;
   onBack: () => void;
   onSelectCategory: (cat: ArticleCategory | 'すべて') => void;
   onOpenArticle: (articleId: string) => void;
   onToggleBookmark: (articleId: string) => void;
-}
-
-function CodeBlockWithCopy({ children }: { children?: ReactNode }) {
-  const [copied, setCopied] = useState(false);
-  const textContent = extractText(children);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(textContent);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Clipboard unavailable
-    }
-  };
-
-  return (
-    <div className="relative group my-6">
-      <button
-        type="button"
-        onClick={handleCopy}
-        aria-label="コードをコピー"
-        className="absolute right-3 top-3 inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md bg-stone-800 text-stone-200 hover:bg-stone-700 border border-stone-700 transition-colors cursor-pointer"
-      >
-        {copied ? (
-          <>
-            <Check className="w-3.5 h-3.5 text-emerald-400" />
-            <span>コピー済</span>
-          </>
-        ) : (
-          <>
-            <Copy className="w-3.5 h-3.5" />
-            <span>コピー</span>
-          </>
-        )}
-      </button>
-      <pre>{children}</pre>
-    </div>
-  );
-}
-
-function extractText(node: ReactNode): string {
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map(extractText).join('');
-  if (node && typeof node === 'object' && 'props' in node) {
-    return extractText((node as { props?: { children?: ReactNode } }).props?.children);
-  }
-  return '';
+  onToggleLike?: (articleId: string) => void;
+  showScrollProgress?: boolean;
+  readerEmail?: string | null;
+  onReaderSignOut?: () => void;
 }
 
 export function ArticleDetailView({
@@ -79,10 +45,17 @@ export function ArticleDetailView({
   allArticles,
   relatedArticles,
   isBookmarked,
+  likeCount = 0,
+  isLiked = false,
+  isLikeBusy = false,
   onBack,
   onSelectCategory,
   onOpenArticle,
   onToggleBookmark,
+  onToggleLike,
+  showScrollProgress = true,
+  readerEmail,
+  onReaderSignOut,
 }: ArticleDetailViewProps) {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [shareCopied, setShareCopied] = useState(false);
@@ -119,23 +92,19 @@ export function ArticleDetailView({
     }
   };
 
-  let renderHeadingCounter = 0;
-  const nextHeadingId = () => {
-    renderHeadingCounter += 1;
-    return `sec-${renderHeadingCounter}`;
-  };
-
   return (
     <>
-      <div
-        aria-hidden="true"
-        className="fixed top-16 left-0 right-0 h-[2px] bg-transparent z-20 pointer-events-none"
-      >
+      {showScrollProgress && (
         <div
-          className="h-full bg-[#1E40AF] dark:bg-[#93C5FD] origin-left transition-transform duration-75"
-          style={{ transform: `scaleX(${scrollProgress})` }}
-        />
-      </div>
+          aria-hidden="true"
+          className="fixed top-16 left-0 right-0 h-[2px] bg-transparent z-20 pointer-events-none"
+        >
+          <div
+            className="h-full bg-[#1E40AF] dark:bg-[#93C5FD] origin-left transition-transform duration-75"
+            style={{ transform: `scaleX(${scrollProgress})` }}
+          />
+        </div>
+      )}
 
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-6 pb-24">
         {/* Top Action Bar */}
@@ -149,7 +118,17 @@ export function ArticleDetailView({
             <span>記事一覧へ戻る</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onToggleLike && (
+              <LikeButton
+                count={likeCount}
+                isLiked={isLiked}
+                isBusy={isLikeBusy}
+                variant="toolbar"
+                onToggle={() => onToggleLike(article.id)}
+              />
+            )}
+
             <button
               type="button"
               onClick={() => onToggleBookmark(article.id)}
@@ -203,6 +182,15 @@ export function ArticleDetailView({
                 <span>執筆: {article.authorName}</span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono-tabular">約{article.readingMinutes}分で読めます</span>
+                {article.requiresLogin && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+                      <Lock className="w-3 h-3" />
+                      <span>会員限定記事</span>
+                    </span>
+                  </>
+                )}
               </div>
 
               <h1 className="text-2xl sm:text-3xl lg:text-[2.15rem] font-bold leading-[1.32] tracking-tight mt-4 text-balance text-[#161614] dark:text-[#F2F0EB]">
@@ -214,8 +202,25 @@ export function ArticleDetailView({
               </p>
             </header>
 
+            {article.requiresLogin && readerEmail && onReaderSignOut && (
+              <div className="mt-4 px-3.5 py-2.5 rounded-lg border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 text-amber-800 dark:text-amber-300 font-medium">
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                  <span>会員ログイン中（{readerEmail}）</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={onReaderSignOut}
+                  className="inline-flex items-center gap-1 font-semibold text-amber-900 dark:text-amber-200 hover:underline cursor-pointer"
+                >
+                  <LogOut className="w-3 h-3" />
+                  <span>ログアウト</span>
+                </button>
+              </div>
+            )}
+
             <figure className="my-7">
-              <div className="aspect-[16/9] rounded-xl overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800/80">
+              <div className="relative aspect-[16/9] rounded-xl overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800/80">
                 <CoverImage
                   src={article.coverImage}
                   alt={article.title}
@@ -281,26 +286,77 @@ export function ArticleDetailView({
               </section>
             )}
 
-            <div className="editorial-prose text-[#1E1E1B] dark:text-[#E5E2DC]">
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                components={{
-                  h2: ({ children }) => (
-                    <h2 id={nextHeadingId()} className="scroll-mt-24">
-                      {children}
-                    </h2>
-                  ),
-                  h3: ({ children }) => (
-                    <h3 id={nextHeadingId()} className="scroll-mt-24">
-                      {children}
-                    </h3>
-                  ),
-                  pre: ({ children }) => <CodeBlockWithCopy>{children}</CodeBlockWithCopy>,
-                }}
-              >
-                {article.content}
-              </ReactMarkdown>
-            </div>
+            <MarkdownBody
+              content={article.content}
+              headingIdPrefix="sec"
+              headingScrollMarginClass="scroll-mt-24"
+              withCopyButton
+            />
+
+            {/* Reader Engagement & Share Footer */}
+            <section
+              aria-label="記事へのリアクション"
+              className="mt-8 rounded-lg border border-stone-200/80 dark:border-stone-800/80 bg-stone-50/60 dark:bg-stone-900/40 px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <p className="text-xs font-medium text-stone-600 dark:text-stone-400 shrink-0">
+                参考になったらリアクション
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {onToggleLike && (
+                  <LikeButton
+                    count={likeCount}
+                    isLiked={isLiked}
+                    isBusy={isLikeBusy}
+                    variant="compact"
+                    onToggle={() => onToggleLike(article.id)}
+                  />
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => onToggleBookmark(article.id)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] text-[#161614] dark:text-[#F2F0EB] hover:border-stone-300 dark:hover:border-stone-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Bookmark
+                    className={`w-3.5 h-3.5 ${
+                      isBookmarked
+                        ? 'fill-[#1E40AF] text-[#1E40AF] dark:fill-[#93C5FD] dark:text-[#93C5FD]'
+                        : ''
+                    }`}
+                  />
+                  <span>{isBookmarked ? '保存済み' : '保存'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] text-[#161614] dark:text-[#F2F0EB] hover:border-stone-300 dark:hover:border-stone-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {shareCopied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span>コピー済み</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>共有</span>
+                    </>
+                  )}
+                </button>
+
+                <a
+                  href={`https://x.com/intent/tweet?text=${encodeURIComponent(article.title)}&url=${encodeURIComponent(`${typeof window !== 'undefined' ? window.location.origin : ''}/?post=${encodeURIComponent(article.id)}`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] text-[#161614] dark:text-[#F2F0EB] hover:border-[#1E40AF] hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors whitespace-nowrap shrink-0"
+                >
+                  <span>Xでシェア</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            </section>
 
             {article.tags.length > 0 && (
               <div className="mt-10 pt-6 border-t border-stone-200/80 dark:border-stone-800/80 flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
@@ -328,21 +384,25 @@ export function ArticleDetailView({
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                   {relatedArticles.map((item) => (
-                    <article key={item.id} className="group">
+                    <EditorialPointerCard key={item.id} className="group">
                       <button
                         type="button"
                         onClick={() => onOpenArticle(item.id)}
-                        className="block w-full aspect-[16/10] rounded-lg overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800/80 cursor-pointer"
+                        className="relative block w-full aspect-video rounded-lg overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800/80 cursor-pointer"
                       >
-                        <CoverImage
-                          src={item.coverImage}
-                          alt={item.title}
-                          category={item.category}
-                          className="transition-transform duration-300 group-hover:scale-[1.02]"
-                        />
+                        <EditorialParallaxFrame>
+                          <CoverImage
+                            src={item.coverImage}
+                            alt={item.title}
+                            category={item.category}
+                          />
+                        </EditorialParallaxFrame>
                       </button>
-                      <p className="mt-2.5 text-[11px] font-mono-tabular text-stone-500 dark:text-stone-400">
-                        {item.category} · {item.publishedAt}
+                      <p className="mt-2.5 text-[11px] font-mono-tabular text-stone-500 dark:text-stone-400 flex items-center gap-1.5">
+                        <span>{item.category} · {item.publishedAt}</span>
+                        {item.requiresLogin && (
+                          <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" aria-label="会員限定" />
+                        )}
                       </p>
                       <h3 className="text-sm font-bold leading-snug mt-1 text-[#161614] dark:text-[#F2F0EB]">
                         <button
@@ -353,11 +413,13 @@ export function ArticleDetailView({
                           {item.title}
                         </button>
                       </h3>
-                    </article>
+                    </EditorialPointerCard>
                   ))}
                 </div>
               </section>
             )}
+
+            <ArticleCitations citations={article.citations ?? []} />
           </article>
 
           <div className="lg:col-span-4">

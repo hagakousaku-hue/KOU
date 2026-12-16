@@ -21,3 +21,10 @@
 10. **ID Poisoning**: Admin creates `/articles/${'a'.repeat(200)}` or `/articles/invalid$id` -> DENIED (`isValidId(articleId)` fails).
 11. **Array Exhaustion**: Admin creates article with 20 `tags` or invalid non-string tag -> DENIED (`tags.size() <= 6` and element check fails).
 12. **Self-Assigned Admin Escalation**: Non-admin authenticated user attempts `setDoc(doc(db, 'admins', uid), { role: 'admin', ... })` -> DENIED (`/admins/{userId}` writes restricted to bootstrapped owner).
+13. **Arbitrary Like Count Inflation**: Visitor attempts to set `likeCount: 9999` on create or update -> DENIED (`likeCount == 1` on create and `likeCount == existing + 1 || existing - 1` on update).
+14. **Negative Like Count Underflow**: Visitor attempts to decrement `likeCount` below `0` -> DENIED (`likeCount >= 0` enforced).
+15. **Stats Shadow Key / Timestamp Forgery**: Visitor includes extra field or non-server timestamp in `/article_stats/{articleId}` -> DENIED (`hasOnly(['likeCount', 'updatedAt'])` and `updatedAt == request.time` enforced).
+16. **Citation URL XSS / Overflow**: Admin submits `citations` with `javascript:` URL or >10 items -> DENIED (`isValidCitationList` enforces `^https?://.*` and `size() <= 10`).
+17. **Shop Item Draft Leakage & Price/URL Spoofing**: Non-admin reads draft shop item, or admin sets negative `price` or `javascript:` `purchaseUrl` -> DENIED (`status == 'published'`, `price >= 0 && price <= 10000000`, `^https?://.*` enforced).
+18. **Unauthorized Shop Payment Settings Tampering**: Non-admin writes `/shop_payment_settings/default`, uses an arbitrary setting ID, or injects unapproved payment fields -> DENIED (`isAdmin()`, `settingId == 'default'`, and `hasOnly` enforced).
+

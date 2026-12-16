@@ -14,11 +14,17 @@ import {
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
+const readerApp = initializeApp(firebaseConfig, 'reader');
 
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+export const readerAuth = getAuth(readerApp);
+
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+const readerGoogleProvider = new GoogleAuthProvider();
+readerGoogleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export enum OperationType {
   CREATE = 'create',
@@ -92,6 +98,15 @@ export async function signInWithGoogle(): Promise<User> {
 
 export async function signOutAdmin(): Promise<void> {
   await signOut(auth);
+}
+
+export async function signInReaderWithGoogle(): Promise<User> {
+  const credential = await signInWithPopup(readerAuth, readerGoogleProvider);
+  return credential.user;
+}
+
+export async function signOutReader(): Promise<void> {
+  await signOut(readerAuth);
 }
 
 testConnection();

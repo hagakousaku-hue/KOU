@@ -1,25 +1,40 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Laptop, Cpu, Sparkles, Monitor } from 'lucide-react';
+import { useResolvedMediaSrc } from '../lib/media';
 import type { ArticleCategory } from '../types/blog';
+import { BrandLogoLoader } from './BrandLogoLoader';
 
 interface CoverImageProps {
   src: string;
   alt: string;
   category: ArticleCategory;
   className?: string;
+  fit?: 'contain' | 'cover';
 }
 
-export function CoverImage({ src, alt, category, className = '' }: CoverImageProps) {
-  const [hasError, setHasError] = useState(false);
+export function CoverImage({
+  src,
+  alt,
+  category,
+  className = '',
+  fit = 'contain',
+}: CoverImageProps) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const { resolvedSrc, isLoading, hasError: mediaError } = useResolvedMediaSrc(src);
 
-  const showFallback = !src || hasError;
+  useEffect(() => {
+    setFailedSrc(null);
+  }, [src, resolvedSrc]);
+
+  const hasError = Boolean(resolvedSrc && failedSrc === resolvedSrc);
+  const showFallback = !src || (!isLoading && (!resolvedSrc || hasError || mediaError));
 
   const CategoryIcon =
     category === 'Apple製品'
       ? Laptop
       : category === 'AI活用'
         ? Sparkles
-        : category === 'デスク環境'
+        : category === 'その他'
           ? Monitor
           : Cpu;
 
@@ -38,13 +53,24 @@ export function CoverImage({ src, alt, category, className = '' }: CoverImagePro
     );
   }
 
+  if (isLoading) {
+    return (
+      <BrandLogoLoader
+        variant="media"
+        label={alt || '画像を読み込んでいます'}
+        className={className}
+      />
+    );
+  }
+
   return (
     <img
-      src={src}
+      key={resolvedSrc}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
-      onError={() => setHasError(true)}
-      className={`w-full h-full object-cover ${className}`}
+      onError={() => setFailedSrc(resolvedSrc)}
+      className={`w-full h-full ${fit === 'cover' ? 'object-cover' : 'object-contain'} ${className}`}
     />
   );
 }

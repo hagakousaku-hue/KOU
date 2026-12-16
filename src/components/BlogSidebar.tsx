@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ListOrdered } from 'lucide-react';
+import { ListOrdered, Lock } from 'lucide-react';
 import {
   ARTICLE_CATEGORIES,
   type Article,
@@ -13,6 +13,8 @@ export interface TocHeading {
   id: string;
   text: string;
   level: 2 | 3;
+  charStart: number;
+  charEnd: number;
 }
 
 export function extractMarkdownHeadings(markdown: string): TocHeading[] {
@@ -20,9 +22,14 @@ export function extractMarkdownHeadings(markdown: string): TocHeading[] {
   const headings: TocHeading[] = [];
   let inCodeBlock = false;
   let counter = 0;
+  let offset = 0;
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
+    const lineStart = offset;
+    const lineEnd = offset + rawLine.length;
+    offset += rawLine.length + 1;
+
     if (line.startsWith('```')) {
       inCodeBlock = !inCodeBlock;
       continue;
@@ -33,13 +40,25 @@ export function extractMarkdownHeadings(markdown: string): TocHeading[] {
       counter += 1;
       const text = line.replace(/^##\s+/, '').replace(/[*_`]/g, '').trim();
       if (text) {
-        headings.push({ id: `sec-${counter}`, text, level: 2 });
+        headings.push({
+          id: `sec-${counter}`,
+          text,
+          level: 2,
+          charStart: lineStart,
+          charEnd: lineEnd,
+        });
       }
     } else if (line.startsWith('### ')) {
       counter += 1;
       const text = line.replace(/^###\s+/, '').replace(/[*_`]/g, '').trim();
       if (text) {
-        headings.push({ id: `sec-${counter}`, text, level: 3 });
+        headings.push({
+          id: `sec-${counter}`,
+          text,
+          level: 3,
+          charStart: lineStart,
+          charEnd: lineEnd,
+        });
       }
     }
   }
@@ -121,8 +140,9 @@ export function BlogSidebar({
         <div className="h-24 bg-stone-200 dark:bg-stone-900 overflow-hidden relative">
           <CoverImage
             src={settings.profileCoverImage}
-            alt="デスク環境カバー"
-            category="デスク環境"
+            alt="プロフィールカバー"
+            category="その他"
+            fit="cover"
           />
           <div
             aria-hidden="true"
@@ -174,7 +194,7 @@ export function BlogSidebar({
                   <span className="font-mono-tabular text-xs font-semibold text-stone-400 dark:text-stone-500 pt-0.5 shrink-0">
                     {String(index + 1).padStart(2, '0')}
                   </span>
-                  <div className="w-16 h-12 rounded-md overflow-hidden bg-stone-100 dark:bg-stone-900 shrink-0 border border-stone-200/70 dark:border-stone-800/70">
+                  <div className="relative w-24 aspect-video rounded-md overflow-hidden bg-stone-100 dark:bg-stone-900 shrink-0 border border-stone-200/70 dark:border-stone-800/70">
                     <CoverImage
                       src={article.coverImage}
                       alt={article.title}
@@ -185,8 +205,11 @@ export function BlogSidebar({
                     <p className="text-xs font-medium leading-snug text-[#161614] dark:text-[#F2F0EB] group-hover:text-[#1E40AF] dark:group-hover:text-[#93C5FD] transition-colors line-clamp-2">
                       {article.title}
                     </p>
-                    <p className="text-[11px] font-mono-tabular text-stone-400 dark:text-stone-500 mt-1">
-                      {article.category} · {article.publishedAt}
+                    <p className="text-[11px] font-mono-tabular text-stone-400 dark:text-stone-500 mt-1 flex items-center gap-1.5">
+                      <span>{article.category} · {article.publishedAt}</span>
+                      {article.requiresLogin && (
+                        <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" aria-label="会員限定" />
+                      )}
                     </p>
                   </div>
                 </button>

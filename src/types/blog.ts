@@ -1,10 +1,23 @@
-export type ArticleCategory = 'Apple製品' | 'ガジェット' | 'AI活用' | 'デスク環境';
+import heroMacbookCover from '../assets/images/hero_apple_macbook_1797143465852.jpg';
+import ipadTravertineCover from '../assets/images/card_ipad_creative_1797143467473.jpg';
+import mechanicalKeyboardCover from '../assets/images/card_mechanical_keyboard_1797143468187.jpg';
+import aiWorkstationCover from '../assets/images/card_ai_workflow_1797143469957.jpg';
+import iphoneCameraCover from '../assets/images/card_iphone_camera_1797143470159.jpg';
+import deskArchitectureCover from '../assets/images/card_desk_architecture_1797143470755.jpg';
+
+export type ArticleCategory = 'Apple製品' | 'ガジェット' | 'AI活用' | 'その他';
 
 export type ArticleStatus = 'draft' | 'published';
 
 export interface ArticleSpec {
   label: string;
   value: string;
+}
+
+export interface ArticleCitation {
+  source: string;
+  url: string;
+  quote: string;
 }
 
 export interface Article {
@@ -18,9 +31,11 @@ export interface Article {
   coverCaption: string;
   status: ArticleStatus;
   isFeatured: boolean;
+  requiresLogin?: boolean;
   readingMinutes: number;
   tags: string[];
   specs: ArticleSpec[];
+  citations?: ArticleCitation[];
   authorId: string;
   authorName: string;
   publishedAt: string;
@@ -39,8 +54,10 @@ export interface ArticleFormInput {
   coverCaption: string;
   status: ArticleStatus;
   isFeatured: boolean;
+  requiresLogin?: boolean;
   tags: string[];
   specs: ArticleSpec[];
+  citations?: ArticleCitation[];
   authorName: string;
   publishedAt: string;
 }
@@ -49,7 +66,7 @@ export const ARTICLE_CATEGORIES: ArticleCategory[] = [
   'Apple製品',
   'ガジェット',
   'AI活用',
-  'デスク環境',
+  'その他',
 ];
 
 export const OWNER_EMAIL = 'hagakousaku@gmail.com';
@@ -67,42 +84,49 @@ export const CURATED_COVER_GALLERY: GalleryPreset[] = [
     id: 'macbook-studio',
     label: 'MacBook Pro & Studio',
     category: 'Apple製品',
-    src: '/src/assets/images/hero_apple_macbook_1797143465852.jpg',
+    src: heroMacbookCover,
     defaultCaption: 'Fig. 1 — 自然光が入るオーク材のワークデスクに置かれたMacBook Proと外部ディスプレイ。',
   },
   {
     id: 'ipad-travertine',
     label: 'iPad Pro & Pencil',
     category: 'Apple製品',
-    src: '/src/assets/images/card_ipad_creative_1797143467473.jpg',
+    src: ipadTravertineCover,
     defaultCaption: 'Fig. 1 — トラバーチン石の上に置かれた極薄アルミニウム筐体のiPad Proとスタイラス。',
   },
   {
     id: 'mechanical-keyboard',
     label: 'キーボード & オーディオ',
     category: 'ガジェット',
-    src: '/src/assets/images/card_mechanical_keyboard_1797143468187.jpg',
+    src: mechanicalKeyboardCover,
     defaultCaption: 'Fig. 1 — ウールフェルトマット上に配置されたコンパクトメカニカルキーボードと周辺機器。',
   },
   {
     id: 'ai-workstation',
     label: 'AI活用 & 夜間書斎',
     category: 'AI活用',
-    src: '/src/assets/images/card_ai_workflow_1797143469957.jpg',
+    src: aiWorkstationCover,
     defaultCaption: 'Fig. 1 — 夕暮れの書斎で構造化プロンプトを検証するワークスペース。',
   },
   {
     id: 'iphone-camera',
     label: 'iPhone & コンパクトカメラ',
     category: 'ガジェット',
-    src: '/src/assets/images/card_iphone_camera_1797143470159.jpg',
+    src: iphoneCameraCover,
     defaultCaption: 'Fig. 1 — チタニウム製スマートフォンとリネン装丁ノート、単焦点コンパクトカメラ。',
+  },
+  {
+    id: 'claude-code-guide',
+    label: 'Claude Code 実践ガイド (16:9)',
+    category: 'AI活用',
+    src: '/assets/aistudio/_________4fcf6f6c.png',
+    defaultCaption: 'Fig. 1 — Claude Codeの正しい使い方を解説する特集サムネイル。',
   },
   {
     id: 'desk-architecture',
     label: '建築的デスク環境',
-    category: 'デスク環境',
-    src: '/src/assets/images/card_desk_architecture_1797143470755.jpg',
+    category: 'その他',
+    src: deskArchitectureCover,
     defaultCaption: 'Fig. 1 — ウォールナット製モニターシェルフと真鍮小物を配した静謐なデスク環境。',
   },
 ];
@@ -121,7 +145,16 @@ export const ARTICLE_LIMITS = {
   specsMaxCount: 8,
   specLabelMax: 60,
   specValueMax: 160,
+  citationsMaxCount: 10,
+  citationSourceMax: 160,
+  citationUrlMax: 500,
+  citationQuoteMax: 400,
 } as const;
+
+export interface YouTubeVideoItem {
+  title: string;
+  url: string;
+}
 
 export interface SiteSettings {
   siteName: string;
@@ -134,6 +167,13 @@ export interface SiteSettings {
   socialInstagram: string;
   socialTiktok: string;
   socialYoutube: string;
+  announcementText: string;
+  announcementUrl: string;
+  contactSiteUrl: string;
+  contactFormUrl: string;
+  youtubeVideos: YouTubeVideoItem[];
+  youtubeSliderIntervalSec: number;
+  sitePaused: boolean;
 }
 
 export const SITE_SETTINGS_LIMITS = {
@@ -144,6 +184,15 @@ export const SITE_SETTINGS_LIMITS = {
   authorBioMax: 400,
   profileCoverImageMax: 1000,
   socialUrlMax: 300,
+  announcementTextMax: 120,
+  announcementUrlMax: 300,
+  contactSiteUrlMax: 500,
+  contactFormUrlMax: 500,
+  youtubeVideosMaxCount: 6,
+  youtubeVideoTitleMax: 120,
+  youtubeVideoUrlMax: 300,
+  youtubeSliderIntervalMinSec: 0,
+  youtubeSliderIntervalMaxSec: 60,
 } as const;
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -158,5 +207,36 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   socialInstagram: 'https://www.instagram.com/',
   socialTiktok: 'https://www.tiktok.com/',
   socialYoutube: 'https://www.youtube.com/',
+  announcementText: 'Apple製品・ガジェット・AI活用の最新レビューを公開中！',
+  announcementUrl: '',
+  contactSiteUrl: 'https://sites.google.com/view/kou-gadget/',
+  contactFormUrl: '@kou-g8t43j6TvS3W4Hqb7JtP',
+  youtubeVideos: [],
+  youtubeSliderIntervalSec: 5,
+  sitePaused: false,
 };
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  body: string;
+  linkUrl: string;
+  isActive: boolean;
+  authorId: string;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface NotificationFormInput {
+  title: string;
+  body: string;
+  linkUrl: string;
+  isActive: boolean;
+}
+
+export const NOTIFICATION_LIMITS = {
+  titleMax: 120,
+  bodyMax: 500,
+  linkUrlMax: 300,
+} as const;
 

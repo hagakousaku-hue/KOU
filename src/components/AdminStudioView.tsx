@@ -1,11 +1,19 @@
 import { useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
+  Bell,
+  Check,
   Copy,
+  ExternalLink,
   Eye,
+  Globe,
+  Heart,
+  Lock,
   LogIn,
   LogOut,
+  PauseCircle,
   Pencil,
+  PlayCircle,
   Plus,
   Save,
   Search,
@@ -14,6 +22,11 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
+import { resolveStaticAssetUrl } from '../lib/media';
+import {
+  buildYouTubeThumbnailUrl,
+  extractYouTubeVideoId,
+} from '../lib/youtube';
 import {
   ARTICLE_CATEGORIES,
   CURATED_COVER_GALLERY,
@@ -22,15 +35,22 @@ import {
   type Article,
   type ArticleCategory,
   type ArticleStatus,
+  type NotificationFormInput,
+  type NotificationItem,
   type SiteSettings,
 } from '../types/blog';
+import { AdminNotificationsManager } from './AdminNotificationsManager';
+import { BrandLogoLoader } from './BrandLogoLoader';
 import { CoverImage } from './CoverImage';
+import { GeminiStudioPanel } from './GeminiStudioPanel';
 
 interface AdminStudioViewProps {
   user: User | null;
   authReady: boolean;
   isAdmin: boolean;
   articles: Article[];
+  notifications: NotificationItem[];
+  likeCounts?: Record<string, number>;
   siteSettings: SiteSettings;
   isLoading: boolean;
   actionBusyId: string | null;
@@ -41,17 +61,31 @@ interface AdminStudioViewProps {
   onPreviewArticle: (articleId: string) => void;
   onToggleStatus: (article: Article) => Promise<void>;
   onToggleFeatured: (article: Article) => Promise<void>;
+  onToggleRequiresLogin: (article: Article) => Promise<void>;
   onDuplicateArticle: (article: Article) => Promise<void>;
   onDeleteArticle: (articleId: string) => Promise<void>;
   onSeedStarters: () => Promise<void>;
+  onSaveNotification: (
+    input: NotificationFormInput,
+    existingId?: string,
+  ) => Promise<void>;
+  onToggleNotificationActive: (item: NotificationItem) => Promise<void>;
+  onDeleteNotification: (id: string) => Promise<void>;
   onSaveSiteSettings: (next: SiteSettings) => Promise<void>;
+  onToggleSitePaused: (nextPaused: boolean) => Promise<void>;
+  onOpenGeneratedDraft: (draft: Partial<import('../types/blog').ArticleFormInput>) => void;
 }
+
+const FALLBACK_STUDIO_URL =
+  'https://ais-pre-roqirk2ivauhta4uzerwra-858321156546.asia-east1.run.app/admin/';
 
 export function AdminStudioView({
   user,
   authReady,
   isAdmin,
   articles,
+  notifications,
+  likeCounts = {},
   siteSettings,
   isLoading,
   actionBusyId,
@@ -62,22 +96,55 @@ export function AdminStudioView({
   onPreviewArticle,
   onToggleStatus,
   onToggleFeatured,
+  onToggleRequiresLogin,
   onDuplicateArticle,
   onDeleteArticle,
   onSeedStarters,
+  onSaveNotification,
+  onToggleNotificationActive,
+  onDeleteNotification,
   onSaveSiteSettings,
+  onToggleSitePaused,
+  onOpenGeneratedDraft,
 }: AdminStudioViewProps) {
-  const [studioTab, setStudioTab] = useState<'articles' | 'profile'>('articles');
+  const [studioTab, setStudioTab] = useState<'articles' | 'notifications' | 'assistant' | 'profile'>('articles');
   const [statusFilter, setStatusFilter] = useState<'all' | ArticleStatus>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | ArticleCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Article | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
+  const [copiedEmbedUrl, setCopiedEmbedUrl] = useState(false);
 
   // Profile / Site Settings Draft State
   const [draftSettings, setDraftSettings] = useState<SiteSettings>(siteSettings);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [togglingPause, setTogglingPause] = useState(false);
+
+  const isInIframe = useMemo(() => {
+    try {
+      return typeof window !== 'undefined' && window.self !== window.top;
+    } catch {
+      return true;
+    }
+  }, []);
+
+  const studioUrl = useMemo(() => {
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      return `${window.location.origin}/admin/`;
+    }
+    return FALLBACK_STUDIO_URL;
+  }, []);
+
+  const handleCopyEmbedUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(studioUrl);
+      setCopiedEmbedUrl(true);
+      setTimeout(() => setCopiedEmbedUrl(false), 2500);
+    } catch {
+      setCopiedEmbedUrl(false);
+    }
+  };
 
   const stats = useMemo(() => {
     const publishedCount = articles.filter((a) => a.status === 'published').length;
@@ -136,20 +203,33 @@ export function AdminStudioView({
     }
   };
 
+  const handleTogglePause = async () => {
+    setTogglingPause(true);
+    const nextPaused = !siteSettings.sitePaused;
+    try {
+      await onToggleSitePaused(nextPaused);
+      setDraftSettings((prev) => ({ ...prev, sitePaused: nextPaused }));
+    } finally {
+      setTogglingPause(false);
+    }
+  };
+
   if (!authReady) {
     return (
-      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-20 text-center">
-        <p className="text-sm text-stone-500 dark:text-stone-400">
-          認証状態を確認しています...
-        </p>
-      </main>
+      <BrandLogoLoader
+        variant="fullscreen"
+        label="認証状態を確認しています"
+      />
     );
   }
 
   if (!user) {
+    const standaloneAdminUrl =
+      typeof window !== 'undefined' ? window.location.href : studioUrl;
+
     return (
-      <main className="max-w-[600px] mx-auto px-4 sm:px-6 py-20">
-        <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181816] p-8 sm:p-10">
+      <main className="max-w-[600px] mx-auto px-4 sm:px-6 py-14 sm:py-20">
+        <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181816] p-7 sm:p-10">
           <p className="text-xs font-medium text-stone-500 dark:text-stone-400">
             記事管理・執筆スタジオ
           </p>
@@ -160,8 +240,14 @@ export function AdminStudioView({
             記事の新規作成、Markdown編集、下書き・公開の切り替え、サイドバープロフィールの編集を行うには管理者アカウント（Google）でサインインしてください。
           </p>
 
+          {(isInIframe || authError) && (
+            <div className="mt-5 p-3.5 rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900/60 text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
+              Googleサイト等の埋め込み枠内ではブラウザのセキュリティ制限によりログインポップアップが開けない場合があります。ログインできない場合は「別タブで開いてログイン」をお試しください。
+            </div>
+          )}
+
           {authError && (
-            <div className="mt-5 p-3.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300">
+            <div className="mt-3 p-3.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300">
               {authError}
             </div>
           )}
@@ -175,6 +261,17 @@ export function AdminStudioView({
               <LogIn className="w-4 h-4" />
               <span>Googleでログイン</span>
             </button>
+            {(isInIframe || authError) && (
+              <a
+                href={standaloneAdminUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium rounded-lg border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
+              >
+                <span>別タブで開いてログイン</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
             <a
               href="/"
               target="_blank"
@@ -248,6 +345,29 @@ export function AdminStudioView({
             <span>新規記事を作成</span>
           </button>
 
+          <button
+            type="button"
+            disabled={togglingPause}
+            onClick={handleTogglePause}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 ${
+              siteSettings.sitePaused
+                ? 'border-amber-500/60 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/50 dark:bg-amber-950/50 dark:text-amber-200 dark:hover:bg-amber-950/80'
+                : 'border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181816] text-stone-700 dark:text-stone-200 hover:border-amber-500/60 hover:text-amber-700 dark:hover:text-amber-300'
+            }`}
+          >
+            {siteSettings.sitePaused ? (
+              <>
+                <PlayCircle className="w-3.5 h-3.5" />
+                <span>{togglingPause ? '切替中...' : 'サイト公開を再開'}</span>
+              </>
+            ) : (
+              <>
+                <PauseCircle className="w-3.5 h-3.5" />
+                <span>{togglingPause ? '切替中...' : 'サイト一時停止'}</span>
+              </>
+            )}
+          </button>
+
           <a
             href="/"
             target="_blank"
@@ -268,6 +388,26 @@ export function AdminStudioView({
           </button>
         </div>
       </div>
+
+      {siteSettings.sitePaused && (
+        <div className="mt-5 rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/90 dark:bg-amber-950/35 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+            <PauseCircle className="w-4 h-4 shrink-0" />
+            <span>
+              現在サイトは<span className="font-bold">一時停止（メンテナンス画面を表示）</span>しています。一般訪問者にはメンテナンス案内画像が表示されます。
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={togglingPause}
+            onClick={handleTogglePause}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-700 text-white hover:bg-amber-800 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <PlayCircle className="w-3.5 h-3.5" />
+            <span>公開を再開する</span>
+          </button>
+        </div>
+      )}
 
       {/* 4-Column KPI Strip */}
       <section
@@ -300,8 +440,8 @@ export function AdminStudioView({
         </div>
       </section>
 
-      {/* Studio Mode Switcher: Articles vs Blog Profile */}
-      <div className="pt-5 flex items-center gap-2">
+      {/* Studio Mode Switcher: Articles vs Notifications vs Assistant vs Profile */}
+      <div className="pt-5 flex items-center gap-2 overflow-x-auto">
         <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-stone-200/60 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800">
           <button
             type="button"
@@ -313,6 +453,30 @@ export function AdminStudioView({
             }`}
           >
             記事一覧と管理 ({articles.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStudioTab('notifications')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              studioTab === 'notifications'
+                ? 'bg-white dark:bg-stone-800 text-[#161614] dark:text-[#F2F0EB] shadow-xs'
+                : 'text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB]'
+            }`}
+          >
+            <Bell className="w-3.5 h-3.5 text-[#1E40AF] dark:text-[#93C5FD]" />
+            <span>お知らせ通知 ({notifications.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStudioTab('assistant')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              studioTab === 'assistant'
+                ? 'bg-white dark:bg-stone-800 text-[#161614] dark:text-[#F2F0EB] shadow-xs'
+                : 'text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB]'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#1E40AF] dark:text-[#93C5FD]" />
+            <span>Gemini アシスタント</span>
           </button>
           <button
             type="button"
@@ -332,6 +496,37 @@ export function AdminStudioView({
         </div>
       </div>
 
+      {/* TAB: Notifications Manager */}
+      {studioTab === 'notifications' && (
+        <AdminNotificationsManager
+          notifications={notifications}
+          articles={articles}
+          isLoading={isLoading}
+          actionBusyId={actionBusyId}
+          onSaveNotification={onSaveNotification}
+          onToggleActive={onToggleNotificationActive}
+          onDeleteNotification={onDeleteNotification}
+        />
+      )}
+
+      {/* TAB 3: Gemini Editorial & Management Assistant */}
+      {studioTab === 'assistant' && (
+        <GeminiStudioPanel
+          articles={articles}
+          siteSettings={siteSettings}
+          actionBusyId={actionBusyId}
+          onEditArticle={onEditArticle}
+          onToggleStatus={onToggleStatus}
+          onToggleFeatured={onToggleFeatured}
+          onApplyAnnouncement={async (announcementText) => {
+            const updated = { ...siteSettings, announcementText };
+            setDraftSettings(updated);
+            await onSaveSiteSettings(updated);
+          }}
+          onOpenGeneratedDraft={onOpenGeneratedDraft}
+        />
+      )}
+
       {/* TAB 2: Site & Sidebar Profile Settings */}
       {studioTab === 'profile' && (
         <section className="mt-6 max-w-2xl rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181816] p-6 sm:p-8">
@@ -343,6 +538,32 @@ export function AdminStudioView({
           </p>
 
           <form onSubmit={handleSaveSettings} className="mt-6 space-y-5">
+            <div className="rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/40 p-4 flex items-start justify-between gap-4">
+              <div>
+                <label
+                  htmlFor="setting-site-paused"
+                  className="block text-xs font-semibold text-stone-800 dark:text-stone-200 cursor-pointer"
+                >
+                  サイト一時停止（メンテナンス表示）
+                </label>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-relaxed">
+                  有効にすると公開ブログ全体にメンテナンス画像が表示され、「こちら」からお問い合わせフォームへ案内されます。
+                </p>
+              </div>
+              <input
+                id="setting-site-paused"
+                type="checkbox"
+                checked={draftSettings.sitePaused}
+                onChange={(e) =>
+                  setDraftSettings({
+                    ...draftSettings,
+                    sitePaused: e.target.checked,
+                  })
+                }
+                className="mt-0.5 h-4 w-4 rounded border-stone-300 text-[#1E40AF] focus:ring-[#1E40AF] cursor-pointer shrink-0"
+              />
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label
@@ -458,7 +679,7 @@ export function AdminStudioView({
               <span className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-2">
                 プロフィールカード背景画像
               </span>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3">
                 {CURATED_COVER_GALLERY.map((preset) => (
                   <button
                     key={preset.id}
@@ -469,16 +690,16 @@ export function AdminStudioView({
                         profileCoverImage: preset.src,
                       })
                     }
-                    className={`aspect-[4/3] rounded-md overflow-hidden border-2 cursor-pointer ${
+                    className={`aspect-video rounded-md overflow-hidden bg-stone-100 dark:bg-stone-900 border-2 cursor-pointer ${
                       draftSettings.profileCoverImage === preset.src
                         ? 'border-[#1E40AF]'
                         : 'border-transparent opacity-75 hover:opacity-100'
                     }`}
                   >
                     <img
-                      src={preset.src}
+                      src={resolveStaticAssetUrl(preset.src)}
                       alt={preset.label}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain"
                     />
                   </button>
                 ))}
@@ -592,6 +813,319 @@ export function AdminStudioView({
               </div>
             </div>
 
+            <div className="pt-4 border-t border-stone-200/80 dark:border-stone-800/80 space-y-3">
+              <div>
+                <span className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                  サイト上部のお知らせバー（空欄にすると非表示になります）
+                </span>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                  ヘッダー直下に「＼ お知らせ内容 ／」の帯を表示します。セール情報や新着案内などに使えます。
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="setting-announcement-text"
+                    className="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1"
+                  >
+                    お知らせテキスト（最大120文字）
+                  </label>
+                  <input
+                    id="setting-announcement-text"
+                    type="text"
+                    value={draftSettings.announcementText}
+                    onChange={(e) =>
+                      setDraftSettings({
+                        ...draftSettings,
+                        announcementText: e.target.value.slice(
+                          0,
+                          SITE_SETTINGS_LIMITS.announcementTextMax,
+                        ),
+                      })
+                    }
+                    placeholder="例：Amazonブラックフライデー開催中！"
+                    className="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="setting-announcement-url"
+                    className="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1"
+                  >
+                    リンク先URL（任意・クリックで移動）
+                  </label>
+                  <input
+                    id="setting-announcement-url"
+                    type="text"
+                    value={draftSettings.announcementUrl}
+                    onChange={(e) =>
+                      setDraftSettings({
+                        ...draftSettings,
+                        announcementUrl: e.target.value.slice(
+                          0,
+                          SITE_SETTINGS_LIMITS.announcementUrlMax,
+                        ),
+                      })
+                    }
+                    placeholder="https://... または /?post=記事ID"
+                    className="w-full px-3 py-1.5 text-xs font-mono-tabular rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50"
+                  />
+                </div>
+              </div>
+
+              {draftSettings.announcementText.trim() && (
+                <div className="rounded-md overflow-hidden border border-stone-200 dark:border-stone-800">
+                  <div className="w-full bg-[#55575B] dark:bg-[#272725] text-white text-center text-xs font-medium py-1.5 px-3">
+                    {draftSettings.announcementText.trim().startsWith('＼') ||
+                    draftSettings.announcementText.trim().endsWith('／')
+                      ? draftSettings.announcementText.trim()
+                      : `＼ ${draftSettings.announcementText.trim()} ／`}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-4 border-t border-stone-200/80 dark:border-stone-800/80 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                    トップページYouTube動画（最大6本・登録時のみ表示）
+                  </span>
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-relaxed">
+                    ブログの雰囲気に合わせて、シンプルな16:9動画セクションとしてトップページ下部に表示します。
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={
+                    draftSettings.youtubeVideos.length >=
+                    SITE_SETTINGS_LIMITS.youtubeVideosMaxCount
+                  }
+                  onClick={() =>
+                    setDraftSettings({
+                      ...draftSettings,
+                      youtubeVideos: [
+                        ...draftSettings.youtubeVideos,
+                        { title: '', url: '' },
+                      ],
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>動画を追加</span>
+                </button>
+              </div>
+
+              {draftSettings.youtubeVideos.length === 0 ? (
+                <p className="text-[11px] text-stone-400 dark:text-stone-500">
+                  現在登録されている動画はありません（記事本文内にはエディターの「YouTube」ボタンからいつでも挿入できます）。
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {draftSettings.youtubeVideos.map((video, idx) => {
+                    const thumbId = extractYouTubeVideoId(video.url);
+                    return (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-lg border border-stone-200/80 dark:border-stone-800/80 bg-stone-50/50 dark:bg-stone-900/40 flex flex-col sm:flex-row sm:items-center gap-3"
+                      >
+                        <div className="w-24 aspect-video rounded overflow-hidden bg-stone-200/70 dark:bg-stone-800 shrink-0 hidden sm:block">
+                          {thumbId ? (
+                            <img
+                              src={buildYouTubeThumbnailUrl(thumbId, 'hqdefault')}
+                              alt={video.title || 'YouTubeサムネイル'}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : null}
+                        </div>
+                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="url"
+                            value={video.url}
+                            onChange={(e) => {
+                              const next = draftSettings.youtubeVideos.map(
+                                (item, i) =>
+                                  i === idx
+                                    ? {
+                                        ...item,
+                                        url: e.target.value.slice(
+                                          0,
+                                          SITE_SETTINGS_LIMITS.youtubeVideoUrlMax,
+                                        ),
+                                      }
+                                    : item,
+                              );
+                              setDraftSettings({
+                                ...draftSettings,
+                                youtubeVideos: next,
+                              });
+                            }}
+                            placeholder="https://www.youtube.com/watch?v=..."
+                            className="px-3 py-1.5 text-xs font-mono-tabular rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900"
+                          />
+                          <input
+                            type="text"
+                            value={video.title}
+                            onChange={(e) => {
+                              const next = draftSettings.youtubeVideos.map(
+                                (item, i) =>
+                                  i === idx
+                                    ? {
+                                        ...item,
+                                        title: e.target.value.slice(
+                                          0,
+                                          SITE_SETTINGS_LIMITS.youtubeVideoTitleMax,
+                                        ),
+                                      }
+                                    : item,
+                              );
+                              setDraftSettings({
+                                ...draftSettings,
+                                youtubeVideos: next,
+                              });
+                            }}
+                            placeholder="動画タイトル（任意）"
+                            className="px-3 py-1.5 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraftSettings({
+                              ...draftSettings,
+                              youtubeVideos: draftSettings.youtubeVideos.filter(
+                                (_, i) => i !== idx,
+                              ),
+                            })
+                          }
+                          aria-label="動画を削除"
+                          className="p-1.5 text-stone-400 hover:text-red-600 self-end sm:self-center cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-stone-200/70 dark:border-stone-800/70 bg-stone-50/40 dark:bg-stone-900/30 px-3.5 py-3">
+                <div>
+                  <label
+                    htmlFor="setting-youtube-slider-interval"
+                    className="block text-xs font-semibold text-stone-700 dark:text-stone-300"
+                  >
+                    複数動画の自動スライド秒数
+                  </label>
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                    動画が2本以上のときスライダーで表示します（0秒で自動切替オフ / 1〜60秒で自動切替）。
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="inline-flex items-center gap-1.5">
+                    <input
+                      id="setting-youtube-slider-interval"
+                      type="number"
+                      min={SITE_SETTINGS_LIMITS.youtubeSliderIntervalMinSec}
+                      max={SITE_SETTINGS_LIMITS.youtubeSliderIntervalMaxSec}
+                      value={draftSettings.youtubeSliderIntervalSec}
+                      onChange={(e) => {
+                        const raw = Number(e.target.value);
+                        const clamped = Number.isFinite(raw)
+                          ? Math.min(
+                              SITE_SETTINGS_LIMITS.youtubeSliderIntervalMaxSec,
+                              Math.max(
+                                SITE_SETTINGS_LIMITS.youtubeSliderIntervalMinSec,
+                                Math.round(raw),
+                              ),
+                            )
+                          : 0;
+                        setDraftSettings({
+                          ...draftSettings,
+                          youtubeSliderIntervalSec: clamped,
+                        });
+                      }}
+                      className="w-16 px-2.5 py-1.5 text-xs font-mono-tabular text-right rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900"
+                    />
+                    <span className="text-xs text-stone-600 dark:text-stone-300">
+                      秒
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    {[
+                      { label: 'OFF', sec: 0 },
+                      { label: '3秒', sec: 3 },
+                      { label: '5秒', sec: 5 },
+                      { label: '8秒', sec: 8 },
+                      { label: '12秒', sec: 12 },
+                    ].map((preset) => {
+                      const active =
+                        draftSettings.youtubeSliderIntervalSec === preset.sec;
+                      return (
+                        <button
+                          key={preset.sec}
+                          type="button"
+                          onClick={() =>
+                            setDraftSettings({
+                              ...draftSettings,
+                              youtubeSliderIntervalSec: preset.sec,
+                            })
+                          }
+                          className={`px-2 py-1 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
+                            active
+                              ? 'border-[#1E40AF] bg-[#1E40AF] text-white dark:border-[#93C5FD] dark:bg-[#93C5FD] dark:text-[#111110]'
+                              : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 hover:border-stone-400'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-stone-200/80 dark:border-stone-800/80 space-y-3">
+              <div>
+                <span className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                  お問い合わせページ（formrun埋め込み）設定
+                </span>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-relaxed">
+                  ブログ下部の「お問い合わせはこちら」から開くお問い合わせページに表示するformrunフォームを設定できます（例: <span className="font-mono-tabular">@kou-...</span> または埋め込みコード）。
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="setting-contact-form-url"
+                  className="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1"
+                >
+                  お問い合わせフォーム（formrun ID または URL）
+                </label>
+                <input
+                  id="setting-contact-form-url"
+                  type="text"
+                  value={draftSettings.contactFormUrl}
+                  onChange={(e) =>
+                    setDraftSettings({
+                      ...draftSettings,
+                      contactFormUrl: e.target.value.slice(
+                        0,
+                        SITE_SETTINGS_LIMITS.contactFormUrlMax,
+                      ),
+                    })
+                  }
+                  placeholder="@kou-... または https://form.run/@..."
+                  className="w-full px-3 py-1.5 text-xs font-mono-tabular rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50"
+                />
+              </div>
+            </div>
+
             <div className="pt-2 flex items-center gap-3">
               <button
                 type="submit"
@@ -603,6 +1137,59 @@ export function AdminStudioView({
               </button>
             </div>
           </form>
+
+          {/* Google Sites Integration Panel */}
+          <div className="mt-8 pt-7 border-t border-stone-200/80 dark:border-stone-800/80">
+            <div className="flex items-center gap-2">
+              <Globe className="w-4 h-4 text-[#1E40AF] dark:text-[#93C5FD]" />
+              <h3 className="text-sm font-semibold text-[#161614] dark:text-[#F2F0EB]">
+                Googleサイト（Google Sites）連携用URL
+              </h3>
+            </div>
+            <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
+              AI StudioのプレビューURL（<span className="font-mono-tabular">ais-pre-...</span> / <span className="font-mono-tabular">ais-dev-...</span>）はGoogle側のセキュリティ制限により他サイトへのiframe埋め込み（「埋め込む」）がブロックされます。Googleサイトからは以下の方法で連携してください。
+            </p>
+
+            <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input
+                type="text"
+                readOnly
+                value={studioUrl}
+                aria-label="管理スタジオURL"
+                onFocus={(e) => e.currentTarget.select()}
+                className="flex-1 px-3 py-2 text-xs font-mono-tabular rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 text-stone-700 dark:text-stone-200"
+              />
+              <button
+                type="button"
+                onClick={handleCopyEmbedUrl}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {copiedEmbedUrl ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>コピーしました</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>URLをコピー</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <ol className="mt-4 space-y-2 text-xs text-stone-600 dark:text-stone-300 list-decimal list-inside leading-relaxed">
+              <li>
+                <span className="font-semibold">すぐ使う場合（リンク / ボタン連携）:</span> Googleサイトの編集画面で「挿入」→「ボタン」を選び、リンク先にこのURLを設定すると、Googleサイトからワンクリックで管理スタジオを開けます。
+              </li>
+              <li>
+                <span className="font-semibold">画面内に埋め込みたい場合:</span> 右上の「Publish」から独自にアプリを公開（Cloud Run等へデプロイ）した後のURL（<span className="font-mono-tabular">公開URL/admin/</span>）をコピーしてGoogleサイトの「埋め込む」に設定してください。
+              </li>
+              <li>
+                Googleログインは管理者アカウント（<span className="font-mono-tabular">{OWNER_EMAIL}</span>）のみで保護されているため、他者が記事を編集することはありません。
+              </li>
+            </ol>
+          </div>
         </section>
       )}
 
@@ -699,9 +1286,11 @@ export function AdminStudioView({
 
           {/* Article Rows */}
           {isLoading ? (
-            <div className="py-12 text-center text-sm text-stone-500 dark:text-stone-400">
-              記事一覧を読み込んでいます...
-            </div>
+            <BrandLogoLoader
+              variant="section"
+              label="記事一覧を読み込んでいます"
+              className="min-h-[260px] sm:min-h-[300px] rounded-xl border border-stone-200 dark:border-stone-800"
+            />
           ) : (
             articles.length > 0 && (
               <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181816] divide-y divide-stone-200/80 dark:divide-stone-800/80 overflow-hidden">
@@ -718,7 +1307,7 @@ export function AdminStudioView({
                         className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-stone-50/70 dark:hover:bg-stone-900/40 transition-colors"
                       >
                         <div className="flex items-start gap-4 min-w-0 flex-1">
-                          <div className="w-24 h-16 rounded-lg overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800/80 shrink-0 hidden sm:block">
+                          <div className="w-28 aspect-video rounded-lg overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800/80 shrink-0 hidden sm:block">
                             <CoverImage
                               src={article.coverImage}
                               alt={article.title}
@@ -745,11 +1334,25 @@ export function AdminStudioView({
                               <span className="font-mono-tabular">
                                 約{article.readingMinutes}分
                               </span>
+                              <span aria-hidden="true">·</span>
+                              <span className="inline-flex items-center gap-1 font-mono-tabular text-stone-500 dark:text-stone-400">
+                                <Heart className="w-3 h-3" />
+                                <span>{likeCounts[article.id] ?? 0}</span>
+                              </span>
                               {article.isFeatured && (
                                 <>
                                   <span aria-hidden="true">·</span>
                                   <span className="font-semibold text-[#1E40AF] dark:text-[#93C5FD]">
                                     ピックアップ
+                                  </span>
+                                </>
+                              )}
+                              {article.requiresLogin && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400">
+                                    <Lock className="w-3 h-3" />
+                                    <span>要ログイン</span>
                                   </span>
                                 </>
                               )}
@@ -796,6 +1399,25 @@ export function AdminStudioView({
                               }`}
                             />
                             <span>注目</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => onToggleRequiresLogin(article)}
+                            title={
+                              article.requiresLogin
+                                ? '会員限定（要ログイン）を解除'
+                                : 'ログイン後に読める会員限定記事にする'
+                            }
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
+                              article.requiresLogin
+                                ? 'border-amber-500/50 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/50 dark:text-amber-300'
+                                : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+                            }`}
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>限定</span>
                           </button>
 
                           <button

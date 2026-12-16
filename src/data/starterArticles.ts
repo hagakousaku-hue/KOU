@@ -1,4 +1,9 @@
 import type { Article } from '../types/blog';
+import heroMacbookCover from '../assets/images/hero_apple_macbook_1797143465852.jpg';
+import ipadTravertineCover from '../assets/images/card_ipad_creative_1797143467473.jpg';
+import mechanicalKeyboardCover from '../assets/images/card_mechanical_keyboard_1797143468187.jpg';
+import iphoneCameraCover from '../assets/images/card_iphone_camera_1797143470159.jpg';
+import deskArchitectureCover from '../assets/images/card_desk_architecture_1797143470755.jpg';
 
 export const STARTER_ARTICLES: Omit<Article, 'authorId'>[] = [
   {
@@ -8,7 +13,7 @@ export const STARTER_ARTICLES: Omit<Article, 'authorId'>[] = [
     excerpt:
       'スペースブラックの筐体質感からユニファイドメモリ帯域の恩恵まで。数ヶ月の日常開発・動画書き出し・ローカルLLM推論を通して見えた、M4 Proモデルを選ぶべき理由を検証します。',
     category: 'Apple製品',
-    coverImage: '/src/assets/images/hero_apple_macbook_1797143465852.jpg',
+    coverImage: heroMacbookCover,
     coverCaption:
       'Fig. 1 — 自然光が入るデスク上のMacBook Pro 14インチ（スペースブラック）とStudio Displayの2画面構成。',
     status: 'published',
@@ -63,9 +68,9 @@ M4 Proで大きく引き上げられたユニファイドメモリの帯域幅�
     excerpt:
       '思いつきの質問を投げるだけでは、AIの回答は凡庸になります。役割・制約・出力フォーマットを分離し、自分専用の思考パートナーとして機能させる実践テンプレートを公開します。',
     category: 'AI活用',
-    coverImage: '/src/assets/images/card_ai_workflow_1797143469957.jpg',
+    coverImage: '/assets/aistudio/_________4fcf6f6c.png',
     coverCaption:
-      'Fig. 1 — 夕暮れの書斎にて、Markdownベースでプロンプトテンプレートと調査メモを整理するワークフロー。',
+      'Fig. 1 — Claude Codeを軸にした構造化プロンプト設計と開発ワークフロー。',
     status: 'published',
     isFeatured: false,
     readingMinutes: 5,
@@ -120,7 +125,7 @@ M4 Proで大きく引き上げられたユニファイドメモリの帯域幅�
     excerpt:
       '5.1mmという驚異的な薄さがもたらしたのは、処理速度以上に「手に取る心理的ハードルの低下」でした。手書きノートとMarkdownを組み合わせた運用術を紹介します。',
     category: 'Apple製品',
-    coverImage: '/src/assets/images/card_ipad_creative_1797143467473.jpg',
+    coverImage: ipadTravertineCover,
     coverCaption:
       'Fig. 1 — 紙のスケッチブックに近い軽快さで持ち出せる11インチiPad ProとApple Pencil Pro。',
     status: 'published',
@@ -161,7 +166,7 @@ iPad Proがアップデートされるたびに「これでMacは不要になる
     excerpt:
       'タイピングの打鍵感と作業中の音環境は、集中力の持続時間に直結します。65%レイアウトのカスタムキーボードと高解像度オーディオ機器を半年使って分かった選定基準。',
     category: 'ガジェット',
-    coverImage: '/src/assets/images/card_mechanical_keyboard_1797143468187.jpg',
+    coverImage: mechanicalKeyboardCover,
     coverCaption:
       'Fig. 1 — ダークチャコールのウールデスクマット上にまとめた65%キーボードとモニタリングヘッドホン。',
     status: 'published',
@@ -199,7 +204,7 @@ iPad Proがアップデートされるたびに「これでMacは不要になる
     excerpt:
       'スマートフォンのカメラがどれほど進化しても、専用の単焦点カメラを持ち出したくなる瞬間があります。ブログの写真撮影で使い分けている2台の役割分担。',
     category: 'ガジェット',
-    coverImage: '/src/assets/images/card_iphone_camera_1797143470159.jpg',
+    coverImage: iphoneCameraCover,
     coverCaption:
       'Fig. 1 — チタニウム製iPhoneとブラック塗装のコンパクトカメラ、メモ用リネンノート。',
     status: 'published',
@@ -234,8 +239,8 @@ iPhoneの強みは、何と言っても**逆光や極端な明暗差がある室
     slug: 'architectural-desk-setup-guide',
     excerpt:
       'ガジェットを増やすほど、机の上は雑然としがちです。ウォールナット材と真鍮、最小限のケーブル構成で「座りたくなる書斎」を維持するための設計原則。',
-    category: 'デスク環境',
-    coverImage: '/src/assets/images/card_desk_architecture_1797143470755.jpg',
+    category: 'その他',
+    coverImage: deskArchitectureCover,
     coverCaption:
       'Fig. 1 — モニターシェルフ下にラップトップを格納し、視界のノイズを徹底的に減らしたデスク全景。',
     status: 'published',

@@ -20,6 +20,7 @@ import {
   ARTICLE_LIMITS,
   type Article,
   type ArticleCategory,
+  type ArticleCitation,
   type ArticleFormInput,
   type ArticleSpec,
   type ArticleStatus,
@@ -29,7 +30,8 @@ import { db, handleFirestoreError, OperationType } from './firebase';
 const ARTICLES_COLLECTION = 'articles';
 
 export function calculateReadingMinutes(content: string): number {
-  const cleanLength = content.replace(/\s+/g, '').length;
+  const plain = content.replace(/!\[[^\]]*\]\([^)]*\)/g, '');
+  const cleanLength = plain.replace(/\s+/g, '').length;
   const minutes = Math.round(cleanLength / 450);
   return Math.max(1, Math.min(120, minutes));
 }
@@ -68,7 +70,43 @@ function sanitizeSpecs(specs: ArticleSpec[]): ArticleSpec[] {
     .slice(0, ARTICLE_LIMITS.specsMaxCount);
 }
 
+function sanitizeCitationUrl(raw: string): string {
+  const clean = clampString(raw, ARTICLE_LIMITS.citationUrlMax);
+  if (!clean) return '';
+  if (clean.startsWith('https://') || clean.startsWith('http://')) {
+    return clean;
+  }
+  return '';
+}
+
+function sanitizeCitations(citations?: ArticleCitation[]): ArticleCitation[] {
+  if (!Array.isArray(citations)) return [];
+  const cleaned: ArticleCitation[] = [];
+  for (const item of citations) {
+    if (!item) continue;
+    const url = sanitizeCitationUrl(String(item.url ?? ''));
+    const quote = clampString(
+      String(item.quote ?? ''),
+      ARTICLE_LIMITS.citationQuoteMax,
+    );
+    const rawSource = clampString(
+      String(item.source ?? ''),
+      ARTICLE_LIMITS.citationSourceMax,
+    );
+    const source =
+      rawSource ||
+      (url ? url.slice(0, ARTICLE_LIMITS.citationSourceMax) : quote ? '引用' : '');
+    if (!source) continue;
+    cleaned.push({ source, url, quote });
+    if (cleaned.length >= ARTICLE_LIMITS.citationsMaxCount) break;
+  }
+  return cleaned;
+}
+
 function sanitizeCategory(cat: string): ArticleCategory {
+  if (cat === 'デスク環境') {
+    return 'その他';
+  }
   if ((ARTICLE_CATEGORIES as string[]).includes(cat)) {
     return cat as ArticleCategory;
   }
@@ -85,7 +123,12 @@ export function sanitizeArticlePayload(input: ArticleFormInput) {
   const content = clampString(input.content, ARTICLE_LIMITS.contentMax) || '本文を入力してください。';
   const excerpt =
     clampString(input.excerpt, ARTICLE_LIMITS.excerptMax) ||
-    clampString(content.replace(/[#>*`\-\n]+/g, ' '), 180) ||
+    clampString(
+      content
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+        .replace(/[#>*`\-\n]+/g, ' '),
+      180,
+    ) ||
     title;
 
   return {
@@ -98,9 +141,11 @@ export function sanitizeArticlePayload(input: ArticleFormInput) {
     coverCaption: clampString(input.coverCaption, ARTICLE_LIMITS.coverCaptionMax),
     status: sanitizeStatus(input.status),
     isFeatured: Boolean(input.isFeatured),
+    requiresLogin: Boolean(input.requiresLogin),
     readingMinutes: calculateReadingMinutes(content),
     tags: sanitizeTags(input.tags),
     specs: sanitizeSpecs(input.specs),
+    citations: sanitizeCitations(input.citations),
     authorName: clampString(input.authorName, ARTICLE_LIMITS.authorNameMax) || 'Editor',
     publishedAt:
       clampString(input.publishedAt, ARTICLE_LIMITS.publishedAtMax) ||
@@ -122,6 +167,7 @@ function mapDocToArticle(id: string, data: DocumentData): Article {
     coverCaption: String(data.coverCaption ?? ''),
     status: sanitizeStatus(String(data.status ?? 'draft')),
     isFeatured: Boolean(data.isFeatured),
+    requiresLogin: Boolean(data.requiresLogin),
     readingMinutes: Number(data.readingMinutes ?? 3),
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
     specs: Array.isArray(data.specs)
@@ -129,6 +175,15 @@ function mapDocToArticle(id: string, data: DocumentData): Article {
           label: String(item?.label ?? ''),
           value: String(item?.value ?? ''),
         }))
+      : [],
+    citations: Array.isArray(data.citations)
+      ? data.citations
+          .map((item) => ({
+            source: String(item?.source ?? ''),
+            url: sanitizeCitationUrl(String(item?.url ?? '')),
+            quote: String(item?.quote ?? ''),
+          }))
+          .filter((c) => c.source.trim().length > 0)
       : [],
     authorId: String(data.authorId ?? ''),
     authorName: String(data.authorName ?? 'Editor'),
@@ -260,6 +315,21 @@ export async function toggleArticleFeatured(
   }
 }
 
+export async function toggleArticleRequiresLogin(
+  articleId: string,
+  requiresLogin: boolean,
+): Promise<void> {
+  const path = `${ARTICLES_COLLECTION}/${articleId}`;
+  try {
+    await updateDoc(doc(db, ARTICLES_COLLECTION, articleId), {
+      requiresLogin,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function duplicateArticle(
   source: Article,
   authorId: string,
@@ -275,8 +345,10 @@ export async function duplicateArticle(
       coverCaption: source.coverCaption,
       status: 'draft',
       isFeatured: false,
+      requiresLogin: Boolean(source.requiresLogin),
       tags: source.tags,
       specs: source.specs,
+      citations: source.citations ?? [],
       authorName: source.authorName,
       publishedAt: new Date().toISOString().slice(0, 10),
     },
@@ -311,8 +383,10 @@ export async function seedStarterArticles(
         coverCaption: starter.coverCaption,
         status: starter.status,
         isFeatured: starter.isFeatured,
+        requiresLogin: false,
         tags: starter.tags,
         specs: starter.specs,
+        citations: starter.citations ?? [],
         authorName: authorName || starter.authorName,
         publishedAt: starter.publishedAt,
       });

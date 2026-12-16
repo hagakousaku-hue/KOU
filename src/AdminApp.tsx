@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
+import { MotionConfig } from 'motion/react';
 import { ArrowLeft, ExternalLink, Moon, Sun } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { AdminStudioView } from './components/AdminStudioView';
+import { ArticleDetailView } from './components/ArticleDetailView';
 import { ArticleEditorView } from './components/ArticleEditorView';
-import { CoverImage } from './components/CoverImage';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { Header } from './components/Header';
+import { SiteAnnouncementBar, SiteFooter } from './components/PublicSiteChrome';
+import { STARTER_ARTICLES } from './data/starterArticles';
 import {
   createArticle,
   deleteArticle,
@@ -15,10 +17,19 @@ import {
   fetchAllArticlesAdmin,
   seedStarterArticles,
   toggleArticleFeatured,
+  toggleArticleRequiresLogin,
   toggleArticleStatus,
   updateArticle,
 } from './lib/articles';
 import { auth, db, signInWithGoogle, signOutAdmin } from './lib/firebase';
+import { fetchAllArticleLikes } from './lib/likes';
+import {
+  createNotification,
+  deleteNotification,
+  fetchAllNotificationsAdmin,
+  toggleNotificationActive,
+  updateNotification,
+} from './lib/notifications';
 import { fetchSiteSettings, saveSiteSettings } from './lib/settings';
 import {
   DEFAULT_SITE_SETTINGS,
@@ -26,6 +37,8 @@ import {
   type Article,
   type ArticleFormInput,
   type ArticleStatus,
+  type NotificationFormInput,
+  type NotificationItem,
   type SiteSettings,
 } from './types/blog';
 
@@ -33,7 +46,12 @@ const THEME_KEY = 'monolith_theme_v1';
 
 type AdminRoute =
   | { view: 'studio' }
-  | { view: 'editor'; articleId?: string }
+  | {
+      view: 'editor';
+      articleId?: string;
+      initialDraft?: Partial<ArticleFormInput>;
+      draftKey?: string;
+    }
   | { view: 'preview'; articleId: string };
 
 function AdminShell() {
@@ -45,6 +63,10 @@ function AdminShell() {
     DEFAULT_SITE_SETTINGS,
   );
   const [adminArticles, setAdminArticles] = useState<Article[]>([]);
+  const [adminNotifications, setAdminNotifications] = useState<NotificationItem[]>(
+    [],
+  );
+  const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
   const [isLoadingAdmin, setIsLoadingAdmin] = useState(false);
 
   const [route, setRoute] = useState<AdminRoute>({ view: 'studio' });
@@ -82,12 +104,17 @@ function AdminShell() {
   const refreshAdminData = useCallback(async () => {
     setIsLoadingAdmin(true);
     try {
-      const [list, loadedSettings] = await Promise.all([
-        fetchAllArticlesAdmin(),
-        fetchSiteSettings(),
-      ]);
+      const [list, loadedSettings, loadedLikes, loadedNotifications] =
+        await Promise.all([
+          fetchAllArticlesAdmin(),
+          fetchSiteSettings(),
+          fetchAllArticleLikes().catch(() => ({} as Record<string, number>)),
+          fetchAllNotificationsAdmin().catch(() => [] as NotificationItem[]),
+        ]);
       setAdminArticles(list);
       setSiteSettings(loadedSettings);
+      setLikeCounts(loadedLikes);
+      setAdminNotifications(loadedNotifications);
     } finally {
       setIsLoadingAdmin(false);
     }
@@ -139,6 +166,23 @@ function AdminShell() {
     if (route.view !== 'preview') return null;
     return adminArticles.find((a) => a.id === route.articleId) ?? null;
   }, [route, adminArticles]);
+
+  const sitePreviewArticles = useMemo(() => {
+    const published = adminArticles.filter((a) => a.status === 'published');
+    if (published.length > 0) return published;
+    return STARTER_ARTICLES.map((item) => ({
+      ...item,
+      authorId: 'starter',
+    }));
+  }, [adminArticles]);
+
+  const previewRelatedArticles = useMemo(() => {
+    if (!previewArticle) return [];
+    const pool = sitePreviewArticles.filter((a) => a.id !== previewArticle.id);
+    const sameCat = pool.filter((a) => a.category === previewArticle.category);
+    const others = pool.filter((a) => a.category !== previewArticle.category);
+    return [...sameCat, ...others].slice(0, 3);
+  }, [previewArticle, sitePreviewArticles]);
 
   const handleSaveEditor = async (
     input: ArticleFormInput,
@@ -194,12 +238,33 @@ function AdminShell() {
   const handleToggleFeatured = async (article: Article) => {
     setActionBusyId(article.id);
     try {
-      await toggleArticleFeatured(article.id, !article.isFeatured);
+      const nextFeatured = !article.isFeatured;
+      await toggleArticleFeatured(article.id, nextFeatured);
+      await refreshAdminData();
+      if (nextFeatured) {
+        showToast(
+          article.status === 'published'
+            ? '注目記事に設定しました。ホーム画面のトップ記事に反映されます。'
+            : '注目記事に設定しました（公開するとホーム画面のトップに表示されます）。',
+        );
+      } else {
+        showToast('注目設定を解除しました。');
+      }
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleToggleRequiresLogin = async (article: Article) => {
+    setActionBusyId(article.id);
+    try {
+      const nextRequiresLogin = !article.requiresLogin;
+      await toggleArticleRequiresLogin(article.id, nextRequiresLogin);
       await refreshAdminData();
       showToast(
-        !article.isFeatured
-          ? 'ピックアップ記事に設定しました。'
-          : 'ピックアップを解除しました。',
+        nextRequiresLogin
+          ? '会員限定（要Googleログイン）に設定しました。'
+          : '会員限定を解除しました（誰でも読めます）。',
       );
     } finally {
       setActionBusyId(null);
@@ -245,29 +310,139 @@ function AdminShell() {
     showToast('ブログ設定とプロフィールを更新しました。');
   };
 
+  const handleToggleSitePaused = async (nextPaused: boolean) => {
+    const saved = await saveSiteSettings({
+      ...siteSettings,
+      sitePaused: nextPaused,
+    });
+    setSiteSettings(saved);
+    showToast(
+      nextPaused
+        ? 'サイトを一時停止（メンテナンス表示）に切り替えました。'
+        : 'サイトの公開を再開しました。',
+    );
+  };
+
+  const handleSaveNotification = async (
+    input: NotificationFormInput,
+    existingId?: string,
+  ) => {
+    if (!user) return;
+    if (existingId) {
+      await updateNotification(existingId, input);
+      showToast('お知らせ通知を更新しました。');
+    } else {
+      await createNotification(input, user.uid);
+      showToast('お知らせ通知を配信しました。');
+    }
+    await refreshAdminData();
+  };
+
+  const handleToggleNotificationActive = async (item: NotificationItem) => {
+    const nextActive = !item.isActive;
+    setActionBusyId(item.id);
+    try {
+      await toggleNotificationActive(item.id, nextActive);
+      await refreshAdminData();
+      showToast(
+        nextActive
+          ? 'お知らせ通知の配信を再開しました。'
+          : 'お知らせ通知を非表示にしました。',
+      );
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleDeleteNotification = async (id: string) => {
+    setActionBusyId(id);
+    try {
+      await deleteNotification(id);
+      await refreshAdminData();
+      showToast('お知らせ通知を削除しました。');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const isInSitePreview = route.view === 'preview' && previewArticle !== null;
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F8FA] text-[#161614] dark:bg-[#111110] dark:text-[#F2F0EB] transition-colors duration-200">
-      {/* Standalone Studio Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-stone-200/80 dark:border-stone-800/80 bg-white/95 dark:bg-[#141413]/95 backdrop-blur-md">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+    <div
+      className={`min-h-screen flex flex-col transition-colors duration-200 ${
+        isInSitePreview
+          ? 'bg-white text-[#222222] dark:bg-[#111110] dark:text-[#F2F0EB]'
+          : 'bg-[#F7F8FA] text-[#161614] dark:bg-[#111110] dark:text-[#F2F0EB]'
+      }`}
+    >
+      {/* Top Bar: Admin Studio Bar vs Slim Preview Control Bar */}
+      {isInSitePreview && previewArticle ? (
+        <div className="bg-[#161614] text-[#F2F0EB] border-b border-stone-800 px-4 sm:px-6 py-2.5">
+          <div className="max-w-[1140px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setRoute({ view: 'studio' })}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-300 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>管理一覧へ戻る</span>
+              </button>
+              <span aria-hidden="true" className="text-stone-600">
+                ·
+              </span>
+              <span className="text-xs font-semibold text-[#93C5FD] whitespace-nowrap">
+                {previewArticle.status === 'published'
+                  ? 'サイト内プレビュー（公開中）'
+                  : 'サイト内プレビュー（下書き）'}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  setRoute({ view: 'editor', articleId: previewArticle.id })
+                }
+                className="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#1E40AF] text-white hover:bg-[#1E3A8A] transition-colors whitespace-nowrap cursor-pointer"
+              >
+                この記事を編集
+              </button>
+              {previewArticle.status === 'published' && (
+                <a
+                  href={`/?post=${encodeURIComponent(previewArticle.id)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-stone-700 text-stone-200 hover:bg-stone-800 transition-colors whitespace-nowrap"
+                >
+                  <span>公開ページを開く</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <header className="sticky top-0 z-30 border-b border-stone-200/80 dark:border-stone-800/80 bg-white/95 dark:bg-[#141413]/95 backdrop-blur-md">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
           <button
             type="button"
             onClick={() => setRoute({ view: 'studio' })}
-            className="flex items-center gap-3 shrink-0 cursor-pointer"
+            className="flex items-center gap-2 sm:gap-3 shrink-0 cursor-pointer"
           >
             <img
               src="/assets/aistudio/______________5___1__f4990815.png"
               alt={siteSettings.siteName || 'KOU Gadget'}
-              className="h-9 w-auto object-contain dark:brightness-125"
+              className="h-8 sm:h-9 w-auto object-contain dark:brightness-125"
             />
-            <span className="text-xs font-semibold text-stone-500 dark:text-stone-400 whitespace-nowrap">
+            <span className="hidden sm:inline text-xs font-semibold text-stone-500 dark:text-stone-400 whitespace-nowrap">
               Studio
             </span>
           </button>
 
           <nav
             aria-label="スタジオメニュー"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-stone-600 dark:text-stone-400"
+            className="flex items-center gap-3 sm:gap-6 text-xs sm:text-sm font-medium text-stone-600 dark:text-stone-400"
           >
             <button
               type="button"
@@ -296,6 +471,7 @@ function AdminShell() {
             <button
               type="button"
               onClick={() => setIsDarkMode((prev) => !prev)}
+              aria-label={isDarkMode ? 'ライトモードに切替' : 'ダークモードに切替'}
               className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 hover:text-[#161614] dark:hover:text-[#F2F0EB] cursor-pointer"
             >
               {isDarkMode ? (
@@ -303,7 +479,9 @@ function AdminShell() {
               ) : (
                 <Moon className="w-3.5 h-3.5" />
               )}
-              <span>{isDarkMode ? 'ライト' : 'ダーク'}</span>
+              <span className="hidden sm:inline">
+                {isDarkMode ? 'ライト' : 'ダーク'}
+              </span>
             </button>
           </nav>
 
@@ -311,21 +489,25 @@ function AdminShell() {
             href="/"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] hover:border-stone-400 dark:hover:border-stone-500 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] hover:border-stone-400 dark:hover:border-stone-500 transition-colors whitespace-nowrap shrink-0"
           >
-            <span>公開サイトを開く</span>
+            <span>公開サイト</span>
+            <span className="hidden sm:inline">を開く</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
         </div>
       </header>
+      )}
 
-      <div className="flex-1">
+      <div className="flex-1 flex flex-col">
         {route.view === 'studio' && (
           <AdminStudioView
             user={user}
             authReady={authReady}
             isAdmin={isAdmin}
             articles={adminArticles}
+            notifications={adminNotifications}
+            likeCounts={likeCounts}
             siteSettings={siteSettings}
             isLoading={isLoadingAdmin}
             actionBusyId={actionBusyId}
@@ -341,121 +523,94 @@ function AdminShell() {
             onPreviewArticle={(id) => setRoute({ view: 'preview', articleId: id })}
             onToggleStatus={handleToggleStatus}
             onToggleFeatured={handleToggleFeatured}
+            onToggleRequiresLogin={handleToggleRequiresLogin}
             onDuplicateArticle={handleDuplicate}
             onDeleteArticle={handleDelete}
             onSeedStarters={handleSeedStarters}
+            onSaveNotification={handleSaveNotification}
+            onToggleNotificationActive={handleToggleNotificationActive}
+            onDeleteNotification={handleDeleteNotification}
             onSaveSiteSettings={handleSaveSettings}
+            onToggleSitePaused={handleToggleSitePaused}
+            onOpenGeneratedDraft={(draft) =>
+              setRoute({
+                view: 'editor',
+                initialDraft: draft,
+                draftKey: `gemini-${Date.now()}`,
+              })
+            }
           />
         )}
 
         {route.view === 'editor' && (
           <ArticleEditorView
-            key={editingArticle?.id ?? 'new-article'}
+            key={editingArticle?.id ?? route.draftKey ?? 'new-article'}
             existingArticle={editingArticle}
+            initialDraft={route.initialDraft ?? null}
+            authorId={user?.uid ?? ''}
             defaultAuthorName={siteSettings.authorName || user?.displayName || 'KOU'}
+            siteSettings={siteSettings}
+            allArticles={sitePreviewArticles}
             isSaving={isSavingEditor}
             onCancel={() => setRoute({ view: 'studio' })}
             onSave={handleSaveEditor}
           />
         )}
 
-        {route.view === 'preview' && previewArticle && (
-          <main className="max-w-3xl mx-auto px-4 sm:px-6 py-8 pb-20">
-            <div className="flex items-center justify-between gap-4 pb-5 border-b border-stone-200 dark:border-stone-800">
-              <button
-                type="button"
-                onClick={() => setRoute({ view: 'studio' })}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB] cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>管理一覧へ戻る</span>
-              </button>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setRoute({ view: 'editor', articleId: previewArticle.id })
+        {isInSitePreview && previewArticle && (
+          <>
+            <Header
+              siteName={siteSettings.siteName}
+              activeCategory={previewArticle.category}
+              route={{ view: 'article', articleId: previewArticle.id }}
+              isSearchOpen={false}
+              onSelectCategory={() =>
+                showToast('記事一覧やトップページは右上の「公開サイトを開く」から確認できます。')
+              }
+              onToggleSearch={() =>
+                showToast('検索画面は公開サイト側でご利用いただけます。')
+              }
+              onOpenContact={() =>
+                showToast('お問い合わせページは公開サイトのヘッダーから確認できます。')
+              }
+            />
+            <SiteAnnouncementBar siteSettings={siteSettings} />
+            <div className="flex-1">
+              <ArticleDetailView
+                settings={siteSettings}
+                article={previewArticle}
+                allArticles={sitePreviewArticles}
+                relatedArticles={previewRelatedArticles}
+                isBookmarked={false}
+                likeCount={likeCounts[previewArticle.id] ?? 0}
+                isLiked={false}
+                onBack={() => setRoute({ view: 'studio' })}
+                onSelectCategory={() =>
+                  showToast('カテゴリー絞り込みは公開サイト側で動作します。')
+                }
+                onOpenArticle={(targetId) => {
+                  const existsInAdmin = adminArticles.some((a) => a.id === targetId);
+                  if (existsInAdmin) {
+                    setRoute({ view: 'preview', articleId: targetId });
+                  } else {
+                    showToast('サンプル記事のプレビューは公開サイトから確認できます。');
                   }
-                  className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[#1E40AF] text-white hover:bg-[#1E3A8A] cursor-pointer"
-                >
-                  この記事を編集
-                </button>
-                {previewArticle.status === 'published' && (
-                  <a
-                    href={`/?post=${encodeURIComponent(previewArticle.id)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800"
-                  >
-                    <span>公開ページで確認</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-              </div>
+                }}
+                onToggleBookmark={() =>
+                  showToast('プレビュー中のためブックマーク保存は無効です。')
+                }
+              />
             </div>
-
-            <article className="mt-8 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181816] p-6 sm:p-10">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
-                <span className="font-semibold text-[#1E40AF] dark:text-[#93C5FD]">
-                  {previewArticle.category}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono-tabular">
-                  {previewArticle.publishedAt}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  {previewArticle.status === 'published' ? '公開中' : '下書きプレビュー'}
-                </span>
-              </div>
-
-              <h1 className="text-2xl sm:text-3xl font-bold leading-snug mt-3 text-[#161614] dark:text-[#F2F0EB]">
-                {previewArticle.title}
-              </h1>
-
-              <p className="mt-3 text-sm sm:text-base text-stone-600 dark:text-stone-300 leading-relaxed">
-                {previewArticle.excerpt}
-              </p>
-
-              <figure className="my-7">
-                <div className="aspect-[16/9] rounded-xl overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200 dark:border-stone-800">
-                  <CoverImage
-                    src={previewArticle.coverImage}
-                    alt={previewArticle.title}
-                    category={previewArticle.category}
-                  />
-                </div>
-                {previewArticle.coverCaption && (
-                  <figcaption className="mt-2 text-xs italic text-stone-500">
-                    {previewArticle.coverCaption}
-                  </figcaption>
-                )}
-              </figure>
-
-              {previewArticle.specs.length > 0 && (
-                <dl className="mb-8 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/50 px-5 py-3 divide-y divide-stone-200/70 dark:divide-stone-800/70 text-xs sm:text-sm">
-                  {previewArticle.specs.map((spec, idx) => (
-                    <div
-                      key={idx}
-                      className="py-2 flex items-baseline justify-between gap-4"
-                    >
-                      <dt className="text-stone-500">{spec.label}</dt>
-                      <dd className="font-medium font-mono-tabular">
-                        {spec.value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-
-              <div className="editorial-prose text-[#1E1E1B] dark:text-[#E5E2DC]">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {previewArticle.content}
-                </ReactMarkdown>
-              </div>
-            </article>
-          </main>
+            <SiteFooter
+              siteSettings={siteSettings}
+              onSelectCategory={() =>
+                showToast('カテゴリー絞り込みは公開サイト側で動作します。')
+              }
+              onOpenContact={() =>
+                showToast('お問い合わせページは公開サイト側で確認できます。')
+              }
+            />
+          </>
         )}
       </div>
 
@@ -474,8 +629,10 @@ function AdminShell() {
 
 export default function AdminApp() {
   return (
-    <ErrorBoundary>
-      <AdminShell />
+    <ErrorBoundary isAdmin>
+      <MotionConfig reducedMotion="user">
+        <AdminShell />
+      </MotionConfig>
     </ErrorBoundary>
   );
 }
