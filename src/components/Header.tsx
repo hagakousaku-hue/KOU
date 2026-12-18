@@ -218,10 +218,10 @@ export function Header({
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.96 }}
               transition={{ duration: 0.14 }}
-              className={`relative inline-flex items-center justify-center w-9 h-9 rounded-lg border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF] ${
+              className={`relative inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF] ${
                 isNotifOpen
-                  ? 'border-[#222222] bg-stone-100 text-[#161614] dark:border-stone-500 dark:bg-stone-800 dark:text-[#F2F0EB]'
-                  : 'border-stone-200 dark:border-stone-700 text-[#161614] dark:text-[#F2F0EB] hover:border-stone-400 dark:hover:border-stone-500'
+                  ? 'bg-stone-100 text-[#161614] dark:bg-stone-800 dark:text-[#F2F0EB]'
+                  : 'text-[#161614] dark:text-[#F2F0EB] hover:bg-stone-100/70 dark:hover:bg-stone-800/70'
               }`}
             >
               <Bell className="w-[18px] h-[18px] stroke-[2]" />
