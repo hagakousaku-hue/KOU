@@ -17,6 +17,7 @@ import {
   saveLikedArticleIds,
   toggleArticleLikeInFirestore,
 } from './lib/likes';
+import { getCachedHeaderLogoRef, subscribeHeaderLogoChange } from './lib/brandLogo';
 import { fetchActiveNotifications } from './lib/notifications';
 import { fetchSiteSettings } from './lib/settings';
 import {
@@ -29,11 +30,93 @@ import {
 
 const BOOKMARKS_KEY = 'monolith_bookmarks_v1';
 const READ_NOTIFICATIONS_KEY = 'monolith_read_notifications_v1';
+const READ_NOTIFICATIONS_MAX_IDS = 300;
+const READ_NOTIFICATIONS_COOKIE_MAX_IDS = 80;
+
+function sanitizeIdList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    result.push(trimmed);
+  }
+  return result.slice(-READ_NOTIFICATIONS_MAX_IDS);
+}
+
+function readNotificationIdsFromCookie(): string[] {
+  try {
+    const prefix = `${READ_NOTIFICATIONS_KEY}=`;
+    const match = document.cookie
+      .split(';')
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(prefix));
+    if (!match) return [];
+    const raw = decodeURIComponent(match.slice(prefix.length));
+    return sanitizeIdList(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+function writeNotificationIdsToCookie(ids: string[]): void {
+  try {
+    const compact = ids.slice(-READ_NOTIFICATIONS_COOKIE_MAX_IDS);
+    const encoded = encodeURIComponent(JSON.stringify(compact));
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${READ_NOTIFICATIONS_KEY}=${encoded}; path=/; max-age=31536000; SameSite=Lax${secure}`;
+  } catch {
+    // Cookie unavailable
+  }
+}
+
+function loadReadNotificationIds(): string[] {
+  const fromStorage = (() => {
+    try {
+      const raw = localStorage.getItem(READ_NOTIFICATIONS_KEY);
+      if (!raw) return [];
+      return sanitizeIdList(JSON.parse(raw));
+    } catch {
+      return [];
+    }
+  })();
+  const fromCookie = readNotificationIdsFromCookie();
+  if (fromStorage.length === 0) return fromCookie;
+  if (fromCookie.length === 0) return fromStorage;
+  return sanitizeIdList([...fromCookie, ...fromStorage]);
+}
+
+function saveReadNotificationIds(ids: string[]): string[] {
+  const merged = sanitizeIdList([...loadReadNotificationIds(), ...ids]);
+  try {
+    localStorage.setItem(READ_NOTIFICATIONS_KEY, JSON.stringify(merged));
+  } catch {
+    // Storage unavailable
+  }
+  writeNotificationIdsToCookie(merged);
+  return merged;
+}
+
+function mergeIdLists(a: string[], b: string[]): string[] {
+  return sanitizeIdList([...a, ...b]);
+}
+
+function areSameIdLists(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
 
 function PublicBlogShell() {
-  const [siteSettings, setSiteSettings] = useState<SiteSettings>(
-    DEFAULT_SITE_SETTINGS,
-  );
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => ({
+    ...DEFAULT_SITE_SETTINGS,
+    headerLogoImage: getCachedHeaderLogoRef(),
+  }));
   const [publishedArticles, setPublishedArticles] = useState<Article[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isLoadingStorefront, setIsLoadingStorefront] = useState(true);
@@ -69,14 +152,9 @@ function PublicBlogShell() {
     }
   });
 
-  const [readNotificationIds, setReadNotificationIds] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(READ_NOTIFICATIONS_KEY);
-      return raw ? (JSON.parse(raw) as string[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [readNotificationIds, setReadNotificationIds] = useState<string[]>(() =>
+    loadReadNotificationIds(),
+  );
 
   useEffect(() => {
     try {
@@ -86,16 +164,36 @@ function PublicBlogShell() {
     }
   }, [bookmarkedIds]);
 
+  const syncReadNotificationsFromStorage = useCallback(() => {
+    const stored = loadReadNotificationIds();
+    if (stored.length === 0) return;
+    setReadNotificationIds((prev) => {
+      const merged = mergeIdLists(prev, stored);
+      return areSameIdLists(prev, merged) ? prev : merged;
+    });
+  }, []);
+
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        READ_NOTIFICATIONS_KEY,
-        JSON.stringify(readNotificationIds),
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== READ_NOTIFICATIONS_KEY && event.key !== null) return;
+      syncReadNotificationsFromStorage();
+    };
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('pageshow', syncReadNotificationsFromStorage);
+    const unsubscribeLogo = subscribeHeaderLogoChange(() => {
+      const nextLogo = getCachedHeaderLogoRef();
+      setSiteSettings((prev) =>
+        prev.headerLogoImage === nextLogo
+          ? prev
+          : { ...prev, headerLogoImage: nextLogo },
       );
-    } catch {
-      // Storage unavailable
-    }
-  }, [readNotificationIds]);
+    });
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('pageshow', syncReadNotificationsFromStorage);
+      unsubscribeLogo();
+    };
+  }, [syncReadNotificationsFromStorage]);
 
   useEffect(() => {
     saveLikedArticleIds(likedIds);
@@ -148,6 +246,7 @@ function PublicBlogShell() {
     let lastRefreshAt = Date.now();
     const handleFocusOrVisible = () => {
       if (document.visibilityState === 'hidden') return;
+      syncReadNotificationsFromStorage();
       const now = Date.now();
       if (now - lastRefreshAt < 1500) return;
       lastRefreshAt = now;
@@ -159,7 +258,7 @@ function PublicBlogShell() {
       window.removeEventListener('focus', handleFocusOrVisible);
       document.removeEventListener('visibilitychange', handleFocusOrVisible);
     };
-  }, [refreshPublicBlogSilently]);
+  }, [refreshPublicBlogSilently, syncReadNotificationsFromStorage]);
 
   const storefrontArticles = useMemo<Article[]>(() => {
     if (publishedArticles.length > 0) {
@@ -229,12 +328,20 @@ function PublicBlogShell() {
   };
 
   const handleMarkNotificationRead = (id: string) => {
-    setReadNotificationIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    const merged = saveReadNotificationIds([id]);
+    setReadNotificationIds((prev) => {
+      const next = mergeIdLists(prev, merged);
+      return areSameIdLists(prev, next) ? prev : next;
+    });
   };
 
   const handleMarkAllNotificationsRead = () => {
     const allIds = notifications.map((n) => n.id);
-    setReadNotificationIds((prev) => Array.from(new Set([...prev, ...allIds])));
+    const merged = saveReadNotificationIds(allIds);
+    setReadNotificationIds((prev) => {
+      const next = mergeIdLists(prev, merged);
+      return areSameIdLists(prev, next) ? prev : next;
+    });
   };
 
   const handleOpenNotificationLink = (linkUrl: string) => {
@@ -328,7 +435,8 @@ function PublicBlogShell() {
           <BrandLogoLoader
             key="kou-initial-brand-loader"
             variant="fullscreen"
-            label="KOU Gadget を読み込んでいます"
+            logoSrc={siteSettings.headerLogoImage}
+            label={`${siteSettings.siteName || 'KOU Gadget'} を読み込んでいます`}
           />
         )}
       </AnimatePresence>
@@ -339,6 +447,7 @@ function PublicBlogShell() {
           <AmbientPointerLight />
           <Header
             siteName={siteSettings.siteName}
+            logoSrc={siteSettings.headerLogoImage}
             activeCategory={activeCategory}
             route={route}
             isSearchOpen={isSearchOpen}
@@ -365,6 +474,8 @@ function PublicBlogShell() {
                 isLoading={isLoadingStorefront}
                 activeCategory={activeCategory}
                 isSearchOpen={isSearchOpen}
+                siteName={siteSettings.siteName}
+                logoSrc={siteSettings.headerLogoImage}
                 youtubeVideos={siteSettings.youtubeVideos}
                 youtubeSliderIntervalSec={siteSettings.youtubeSliderIntervalSec}
                 socialYoutube={siteSettings.socialYoutube}

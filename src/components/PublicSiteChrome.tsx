@@ -4,6 +4,7 @@ import {
   type ArticleCategory,
   type SiteSettings,
 } from '../types/blog';
+import { SiteLogoImage } from './SiteLogoImage';
 import { SocialLinks } from './SocialLinks';
 
 export function SiteAnnouncementBar({
@@ -56,10 +57,10 @@ export function SiteFooter({
     <footer className="border-t border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#141413]">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
         <div>
-          <img
-            src="/assets/aistudio/______________5___1__f4990815.png"
+          <SiteLogoImage
+            src={siteSettings.headerLogoImage}
             alt={siteSettings.siteName}
-            className="h-8 w-auto object-contain dark:brightness-125"
+            className="h-8 w-auto max-w-[160px] object-contain dark:brightness-125"
           />
           <p className="text-xs text-stone-500 dark:text-stone-400 mt-2">
             {siteSettings.siteSubtitle}

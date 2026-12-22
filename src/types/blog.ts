@@ -161,6 +161,8 @@ export interface SiteSettings {
   authorRole: string;
   authorBio: string;
   profileCoverImage: string;
+  profileAvatarImage: string;
+  headerLogoImage: string;
   socialX: string;
   socialInstagram: string;
   socialTiktok: string;
@@ -181,6 +183,8 @@ export const SITE_SETTINGS_LIMITS = {
   authorRoleMax: 80,
   authorBioMax: 400,
   profileCoverImageMax: 1000,
+  profileAvatarImageMax: 1000,
+  headerLogoImageMax: 1000,
   socialUrlMax: 300,
   announcementTextMax: 120,
   announcementUrlMax: 300,
@@ -201,6 +205,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   authorBio:
     'iPadとMacBookを軸に、日々の作業が心地よくなるApple製品やデスク周りのガジェット、実践的なAIの使い方を実体験ベースで綴っています。',
   profileCoverImage: '/src/assets/images/card_desk_architecture_1797143470755.jpg',
+  profileAvatarImage: '',
+  headerLogoImage: '',
   socialX: 'https://x.com/',
   socialInstagram: 'https://www.instagram.com/',
   socialTiktok: 'https://www.tiktok.com/',

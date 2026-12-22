@@ -13,6 +13,7 @@ import {
   EditorialParallaxFrame,
   EditorialPointerCard,
 } from './PointerMotion';
+import { SiteLogoImage } from './SiteLogoImage';
 import { YouTubeEmbed } from './YouTubeEmbed';
 
 interface StorefrontViewProps {
@@ -20,6 +21,8 @@ interface StorefrontViewProps {
   isLoading: boolean;
   activeCategory: ArticleCategory | 'すべて';
   isSearchOpen: boolean;
+  siteName?: string;
+  logoSrc?: string;
   youtubeVideos?: YouTubeVideoItem[];
   youtubeSliderIntervalSec?: number;
   socialYoutube?: string;
@@ -36,6 +39,8 @@ export function StorefrontView({
   isLoading,
   activeCategory,
   isSearchOpen,
+  siteName = 'KOU Gadget',
+  logoSrc,
   youtubeVideos = [],
   youtubeSliderIntervalSec = 5,
   socialYoutube = '',
@@ -190,6 +195,7 @@ export function StorefrontView({
       <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-8 pb-20">
         <BrandLogoLoader
           variant="section"
+          logoSrc={logoSrc}
           label="記事を読み込んでいます"
           className="rounded-xl"
         />
@@ -203,10 +209,10 @@ export function StorefrontView({
       <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-10 pb-20">
         <div className="max-w-xl mx-auto mb-10">
           <div className="flex flex-col items-center justify-center mb-6">
-            <img
-              src="/assets/aistudio/______________5___1__f4990815.png"
-              alt="KOU Gadget"
-              className="h-10 sm:h-12 w-auto object-contain select-none dark:brightness-125"
+            <SiteLogoImage
+              src={logoSrc}
+              alt={siteName}
+              className="h-10 sm:h-12 w-auto max-w-[220px] object-contain select-none dark:brightness-125"
             />
           </div>
           <div className="relative">

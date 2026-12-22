@@ -9,6 +9,7 @@ import { ArticleEditorView } from './components/ArticleEditorView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { SiteAnnouncementBar, SiteFooter } from './components/PublicSiteChrome';
+import { SiteLogoImage } from './components/SiteLogoImage';
 import { STARTER_ARTICLES } from './data/starterArticles';
 import {
   createArticle,
@@ -20,6 +21,7 @@ import {
   toggleArticleStatus,
   updateArticle,
 } from './lib/articles';
+import { getCachedHeaderLogoRef, subscribeHeaderLogoChange } from './lib/brandLogo';
 import { auth, db, signInWithGoogle, signOutAdmin } from './lib/firebase';
 import { fetchAllArticleLikes } from './lib/likes';
 import {
@@ -58,9 +60,10 @@ function AdminShell() {
   const [authReady, setAuthReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
 
-  const [siteSettings, setSiteSettings] = useState<SiteSettings>(
-    DEFAULT_SITE_SETTINGS,
-  );
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => ({
+    ...DEFAULT_SITE_SETTINGS,
+    headerLogoImage: getCachedHeaderLogoRef(),
+  }));
   const [adminArticles, setAdminArticles] = useState<Article[]>([]);
   const [adminNotifications, setAdminNotifications] = useState<NotificationItem[]>(
     [],
@@ -121,6 +124,14 @@ function AdminShell() {
 
   useEffect(() => {
     void fetchSiteSettings().then(setSiteSettings).catch(() => {});
+    return subscribeHeaderLogoChange(() => {
+      const nextLogo = getCachedHeaderLogoRef();
+      setSiteSettings((prev) =>
+        prev.headerLogoImage === nextLogo
+          ? prev
+          : { ...prev, headerLogoImage: nextLogo },
+      );
+    });
   }, []);
 
   useEffect(() => {
@@ -413,10 +424,10 @@ function AdminShell() {
             onClick={() => setRoute({ view: 'studio' })}
             className="flex items-center gap-2 sm:gap-3 shrink-0 cursor-pointer"
           >
-            <img
-              src="/assets/aistudio/______________5___1__f4990815.png"
+            <SiteLogoImage
+              src={siteSettings.headerLogoImage}
               alt={siteSettings.siteName || 'KOU Gadget'}
-              className="h-8 sm:h-9 w-auto object-contain dark:brightness-125"
+              className="h-8 sm:h-9 w-auto max-w-[160px] object-contain dark:brightness-125"
             />
             <span className="hidden sm:inline text-xs font-semibold text-stone-500 dark:text-stone-400 whitespace-nowrap">
               Studio
@@ -543,6 +554,7 @@ function AdminShell() {
           <>
             <Header
               siteName={siteSettings.siteName}
+              logoSrc={siteSettings.headerLogoImage}
               activeCategory={previewArticle.category}
               route={{ view: 'article', articleId: previewArticle.id }}
               isSearchOpen={false}

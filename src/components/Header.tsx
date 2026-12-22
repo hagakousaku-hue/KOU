@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, CheckCheck, ExternalLink, Mail, Search } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { ArticleCategory, NotificationItem } from '../types/blog';
+import { SiteLogoImage } from './SiteLogoImage';
 
 export type PublicRoute =
   | { view: 'storefront' }
@@ -10,6 +11,7 @@ export type PublicRoute =
 
 interface HeaderProps {
   siteName: string;
+  logoSrc?: string;
   activeCategory: ArticleCategory | 'すべて';
   route: PublicRoute;
   isSearchOpen: boolean;
@@ -46,6 +48,7 @@ function formatNotificationDate(ms?: number): string {
 
 export function Header({
   siteName,
+  logoSrc,
   activeCategory,
   route,
   isSearchOpen,
@@ -117,10 +120,10 @@ export function Header({
           transition={{ duration: 0.15 }}
           className="flex items-center shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E40AF]"
         >
-          <img
-            src="/assets/aistudio/______________5___1__f4990815.png"
+          <SiteLogoImage
+            src={logoSrc}
             alt={siteName || 'KOU Gadget'}
-            className="h-10 w-auto object-contain dark:brightness-125"
+            className="h-10 w-auto max-w-[180px] object-contain dark:brightness-125"
           />
         </motion.button>
 

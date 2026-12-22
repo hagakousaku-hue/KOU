@@ -5,6 +5,7 @@ import {
   type SiteSettings,
   type YouTubeVideoItem,
 } from '../types/blog';
+import { setCachedHeaderLogoRef } from './brandLogo';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import { buildYouTubeWatchUrl, extractYouTubeVideoId } from './youtube';
 
@@ -127,6 +128,12 @@ export function sanitizeSiteSettings(input: SiteSettings): SiteSettings {
     profileCoverImage: input.profileCoverImage
       .trim()
       .slice(0, SITE_SETTINGS_LIMITS.profileCoverImageMax),
+    profileAvatarImage: (input.profileAvatarImage ?? '')
+      .trim()
+      .slice(0, SITE_SETTINGS_LIMITS.profileAvatarImageMax),
+    headerLogoImage: (input.headerLogoImage ?? '')
+      .trim()
+      .slice(0, SITE_SETTINGS_LIMITS.headerLogoImageMax),
     socialX: sanitizeSafeUrl(input.socialX, ''),
     socialInstagram: sanitizeSafeUrl(input.socialInstagram, ''),
     socialTiktok: sanitizeSafeUrl(input.socialTiktok, ''),
@@ -152,10 +159,11 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
   try {
     const snap = await getDoc(doc(db, 'settings', 'blog'));
     if (!snap.exists()) {
+      setCachedHeaderLogoRef(DEFAULT_SITE_SETTINGS.headerLogoImage);
       return DEFAULT_SITE_SETTINGS;
     }
     const data = snap.data();
-    return sanitizeSiteSettings({
+    const sanitized = sanitizeSiteSettings({
       siteName: String(data.siteName ?? DEFAULT_SITE_SETTINGS.siteName),
       siteSubtitle: String(
         data.siteSubtitle ?? DEFAULT_SITE_SETTINGS.siteSubtitle,
@@ -166,6 +174,14 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
       profileCoverImage: String(
         data.profileCoverImage ?? DEFAULT_SITE_SETTINGS.profileCoverImage,
       ),
+      profileAvatarImage:
+        typeof data.profileAvatarImage === 'string'
+          ? data.profileAvatarImage
+          : DEFAULT_SITE_SETTINGS.profileAvatarImage,
+      headerLogoImage:
+        typeof data.headerLogoImage === 'string'
+          ? data.headerLogoImage
+          : DEFAULT_SITE_SETTINGS.headerLogoImage,
       socialX:
         typeof data.socialX === 'string'
           ? data.socialX
@@ -210,6 +226,8 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
           ? data.sitePaused
           : DEFAULT_SITE_SETTINGS.sitePaused,
     });
+    setCachedHeaderLogoRef(sanitized.headerLogoImage);
+    return sanitized;
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, SETTINGS_DOC_PATH);
   }
@@ -224,6 +242,7 @@ export async function saveSiteSettings(
       ...sanitized,
       updatedAt: serverTimestamp(),
     });
+    setCachedHeaderLogoRef(sanitized.headerLogoImage);
     return sanitized;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, SETTINGS_DOC_PATH);

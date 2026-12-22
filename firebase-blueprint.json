@@ -179,6 +179,16 @@
           "type": "string",
           "maxLength": 1000
         },
+        "profileAvatarImage": {
+          "type": "string",
+          "description": "Optional profile avatar/logo image path, URL, or media:// reference displayed in the sidebar author card.",
+          "maxLength": 1000
+        },
+        "headerLogoImage": {
+          "type": "string",
+          "description": "Optional top-left header logo image path, URL, or media:// reference displayed across the site header, search view, and footer.",
+          "maxLength": 1000
+        },
         "socialX": {
           "type": "string",
           "maxLength": 300

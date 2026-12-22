@@ -135,7 +135,7 @@ service cloud.firestore {
         'updatedAt'
       ]) && data.keys().hasOnly([
         'siteName', 'siteSubtitle', 'authorName',
-        'authorRole', 'authorBio', 'profileCoverImage',
+        'authorRole', 'authorBio', 'profileCoverImage', 'profileAvatarImage', 'headerLogoImage',
         'socialX', 'socialInstagram', 'socialTiktok', 'socialYoutube',
         'announcementText', 'announcementUrl',
         'contactSiteUrl', 'contactFormUrl', 'youtubeVideos',
@@ -148,6 +148,8 @@ service cloud.firestore {
       data.authorRole is string && data.authorRole.size() >= 1 && data.authorRole.size() <= 80 &&
       data.authorBio is string && data.authorBio.size() >= 1 && data.authorBio.size() <= 400 &&
       data.profileCoverImage is string && data.profileCoverImage.size() <= 1000 &&
+      (!('profileAvatarImage' in data) || (data.profileAvatarImage is string && data.profileAvatarImage.size() <= 1000)) &&
+      (!('headerLogoImage' in data) || (data.headerLogoImage is string && data.headerLogoImage.size() <= 1000)) &&
       data.socialX is string && data.socialX.size() <= 300 &&
       data.socialInstagram is string && data.socialInstagram.size() <= 300 &&
       data.socialTiktok is string && data.socialTiktok.size() <= 300 &&
@@ -334,7 +336,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'siteName', 'siteSubtitle', 'authorName',
-          'authorRole', 'authorBio', 'profileCoverImage',
+          'authorRole', 'authorBio', 'profileCoverImage', 'profileAvatarImage', 'headerLogoImage',
           'socialX', 'socialInstagram', 'socialTiktok', 'socialYoutube',
           'announcementText', 'announcementUrl',
           'contactSiteUrl', 'contactFormUrl', 'youtubeVideos',

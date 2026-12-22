@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   Bell,
@@ -14,14 +14,16 @@ import {
   Pencil,
   PlayCircle,
   Plus,
+  RotateCcw,
   Save,
   Search,
   Settings,
   Sparkles,
   Star,
   Trash2,
+  Upload,
 } from 'lucide-react';
-import { resolveStaticAssetUrl } from '../lib/media';
+import { resolveStaticAssetUrl, uploadArticleMedia } from '../lib/media';
 import {
   buildYouTubeThumbnailUrl,
   extractYouTubeVideoId,
@@ -42,6 +44,8 @@ import { AdminNotificationsManager } from './AdminNotificationsManager';
 import { BrandLogoLoader } from './BrandLogoLoader';
 import { CoverImage } from './CoverImage';
 import { GeminiStudioPanel } from './GeminiStudioPanel';
+import { ProfileAvatar } from './ProfileAvatar';
+import { DEFAULT_SITE_LOGO_SRC, SiteLogoImage } from './SiteLogoImage';
 
 interface AdminStudioViewProps {
   user: User | null;
@@ -76,6 +80,19 @@ interface AdminStudioViewProps {
 
 const FALLBACK_STUDIO_URL =
   'https://ais-pre-roqirk2ivauhta4uzerwra-858321156546.asia-east1.run.app/admin/';
+
+const PROFILE_LOGO_PRESETS = [
+  {
+    id: 'kou-monogram',
+    label: 'K アイコン',
+    src: '/favicon-192x192.png',
+  },
+  {
+    id: 'kou-wordmark',
+    label: 'KOU Gadget ロゴ',
+    src: '/assets/aistudio/______________5___1__f4990815.png',
+  },
+] as const;
 
 export function AdminStudioView({
   user,
@@ -117,6 +134,68 @@ export function AdminStudioView({
   const [draftSettings, setDraftSettings] = useState<SiteSettings>(siteSettings);
   const [savingSettings, setSavingSettings] = useState(false);
   const [togglingPause, setTogglingPause] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarUploadError, setAvatarUploadError] = useState<string | null>(null);
+  const avatarFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingHeaderLogo, setUploadingHeaderLogo] = useState(false);
+  const [headerLogoUploadError, setHeaderLogoUploadError] = useState<string | null>(null);
+  const headerLogoFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleUploadProfileAvatar = async (file: File) => {
+    if (!user?.uid) {
+      setAvatarUploadError('画像をアップロードするには管理者ログインが必要です。');
+      return;
+    }
+    setAvatarUploadError(null);
+    setUploadingAvatar(true);
+    try {
+      const uploaded = await uploadArticleMedia(
+        file,
+        `${draftSettings.authorName || 'KOU'} プロフィールロゴ`,
+        user.uid,
+      );
+      setDraftSettings((prev) => ({
+        ...prev,
+        profileAvatarImage: uploaded.refUrl,
+      }));
+    } catch (err) {
+      setAvatarUploadError(
+        err instanceof Error
+          ? err.message
+          : 'ロゴ画像のアップロードに失敗しました。管理者にお問い合わせください。',
+      );
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleUploadHeaderLogo = async (file: File) => {
+    if (!user?.uid) {
+      setHeaderLogoUploadError('画像をアップロードするには管理者ログインが必要です。');
+      return;
+    }
+    setHeaderLogoUploadError(null);
+    setUploadingHeaderLogo(true);
+    try {
+      const uploaded = await uploadArticleMedia(
+        file,
+        `${draftSettings.siteName || 'KOU Gadget'} ヘッダーロゴ`,
+        user.uid,
+      );
+      setDraftSettings((prev) => ({
+        ...prev,
+        headerLogoImage: uploaded.refUrl,
+      }));
+    } catch (err) {
+      setHeaderLogoUploadError(
+        err instanceof Error
+          ? err.message
+          : 'ヘッダーロゴ画像のアップロードに失敗しました。管理者にお問い合わせください。',
+      );
+    } finally {
+      setUploadingHeaderLogo(false);
+    }
+  };
 
   const isInIframe = useMemo(() => {
     try {
@@ -215,6 +294,7 @@ export function AdminStudioView({
     return (
       <BrandLogoLoader
         variant="fullscreen"
+        logoSrc={siteSettings.headerLogoImage}
         label="認証状態を確認しています"
       />
     );
@@ -669,6 +749,236 @@ export function AdminStudioView({
                   })
                 }
                 className="w-full px-3.5 py-2 text-sm rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50"
+              />
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <span className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                  ヘッダーロゴ（左上の画像）
+                </span>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-relaxed">
+                  ヘッダー左上・検索画面・フッターに表示されるブランドロゴを変更できます。
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="h-14 min-w-[140px] max-w-[220px] px-4 rounded-lg border border-stone-200 dark:border-stone-700 bg-white flex items-center justify-center overflow-hidden shrink-0">
+                  <SiteLogoImage
+                    src={draftSettings.headerLogoImage}
+                    alt={draftSettings.siteName || 'KOU Gadget'}
+                    className="h-10 w-auto max-w-full object-contain"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={headerLogoFileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file) {
+                        void handleUploadHeaderLogo(file);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingHeaderLogo}
+                    onClick={() => headerLogoFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-60 transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>
+                      {uploadingHeaderLogo ? 'アップロード中...' : '画像をアップロード'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeaderLogoUploadError(null);
+                      setDraftSettings({
+                        ...draftSettings,
+                        headerLogoImage: '',
+                      });
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                      !draftSettings.headerLogoImage.trim()
+                        ? 'border-[#1E40AF] bg-[#1E40AF]/10 text-[#1E40AF] dark:text-[#93C5FD]'
+                        : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+                    }`}
+                  >
+                    <img
+                      src={DEFAULT_SITE_LOGO_SRC}
+                      alt=""
+                      className="w-4 h-4 rounded-sm bg-white object-contain"
+                    />
+                    <span>デフォルトロゴ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeaderLogoUploadError(null);
+                      setDraftSettings({
+                        ...draftSettings,
+                        headerLogoImage: '/favicon-192x192.png',
+                      });
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                      draftSettings.headerLogoImage === '/favicon-192x192.png'
+                        ? 'border-[#1E40AF] bg-[#1E40AF]/10 text-[#1E40AF] dark:text-[#93C5FD]'
+                        : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+                    }`}
+                  >
+                    <img
+                      src="/favicon-192x192.png"
+                      alt=""
+                      className="w-4 h-4 rounded-sm bg-white object-cover"
+                    />
+                    <span>K アイコン</span>
+                  </button>
+                  {draftSettings.headerLogoImage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHeaderLogoUploadError(null);
+                        setDraftSettings({
+                          ...draftSettings,
+                          headerLogoImage: '',
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>デフォルトに戻す</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+              {headerLogoUploadError && (
+                <p className="text-xs text-red-600 dark:text-red-400">
+                  {headerLogoUploadError}
+                </p>
+              )}
+              <input
+                type="text"
+                value={draftSettings.headerLogoImage}
+                onChange={(e) =>
+                  setDraftSettings({
+                    ...draftSettings,
+                    headerLogoImage: e.target.value.slice(
+                      0,
+                      SITE_SETTINGS_LIMITS.headerLogoImageMax,
+                    ),
+                  })
+                }
+                placeholder="空欄でデフォルトロゴ表示（画像URL / パス / media://... も指定可能）"
+                className="w-full px-3 py-1.5 text-xs font-mono-tabular rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50"
+              />
+            </div>
+
+            <div className="space-y-3">
+              <span className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                プロフィールロゴ（丸いアイコン画像）
+              </span>
+              <div className="flex flex-wrap items-center gap-4">
+                <ProfileAvatar
+                  src={draftSettings.profileAvatarImage}
+                  authorName={draftSettings.authorName}
+                  sizeClass="w-16 h-16"
+                  textSizeClass="text-2xl"
+                  className="border-stone-200 dark:border-stone-700"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={avatarFileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file) {
+                        void handleUploadProfileAvatar(file);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingAvatar}
+                    onClick={() => avatarFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-60 transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>
+                      {uploadingAvatar ? 'アップロード中...' : '画像をアップロード'}
+                    </span>
+                  </button>
+                  {PROFILE_LOGO_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setAvatarUploadError(null);
+                        setDraftSettings({
+                          ...draftSettings,
+                          profileAvatarImage: preset.src,
+                        });
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                        draftSettings.profileAvatarImage === preset.src
+                          ? 'border-[#1E40AF] bg-[#1E40AF]/10 text-[#1E40AF] dark:text-[#93C5FD]'
+                          : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+                      }`}
+                    >
+                      <img
+                        src={preset.src}
+                        alt=""
+                        className={`w-4 h-4 rounded-sm bg-white ${
+                          preset.id === 'kou-wordmark' ? 'object-contain' : 'object-cover'
+                        }`}
+                      />
+                      <span>{preset.label}</span>
+                    </button>
+                  ))}
+                  {draftSettings.profileAvatarImage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAvatarUploadError(null);
+                        setDraftSettings({
+                          ...draftSettings,
+                          profileAvatarImage: '',
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>頭文字に戻す</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+              {avatarUploadError && (
+                <p className="text-xs text-red-600 dark:text-red-400">
+                  {avatarUploadError}
+                </p>
+              )}
+              <input
+                type="text"
+                value={draftSettings.profileAvatarImage}
+                onChange={(e) =>
+                  setDraftSettings({
+                    ...draftSettings,
+                    profileAvatarImage: e.target.value.slice(
+                      0,
+                      SITE_SETTINGS_LIMITS.profileAvatarImageMax,
+                    ),
+                  })
+                }
+                placeholder="空欄で頭文字表示（画像URL / パス / media://... も指定可能）"
+                className="w-full px-3 py-1.5 text-xs font-mono-tabular rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50"
               />
             </div>
 
@@ -1285,6 +1595,7 @@ export function AdminStudioView({
           {isLoading ? (
             <BrandLogoLoader
               variant="section"
+              logoSrc={siteSettings.headerLogoImage}
               label="記事一覧を読み込んでいます"
               className="min-h-[260px] sm:min-h-[300px] rounded-xl border border-stone-200 dark:border-stone-800"
             />

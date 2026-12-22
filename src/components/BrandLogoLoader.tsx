@@ -1,21 +1,64 @@
+import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import {
+  DEFAULT_SITE_LOGO_SRC,
+  getCachedHeaderLogoRef,
+  getCachedHeaderLogoResolved,
+  setCachedHeaderLogoResolved,
+  subscribeHeaderLogoChange,
+} from '../lib/brandLogo';
+import { extractMediaId, useResolvedMediaSrc } from '../lib/media';
 
 export type BrandLogoLoaderVariant = 'fullscreen' | 'section' | 'media';
 
 interface BrandLogoLoaderProps {
   variant?: BrandLogoLoaderVariant;
   label?: string;
+  logoSrc?: string;
   className?: string;
 }
-
-const BRAND_LOGO_SRC = '/assets/aistudio/______________5___1__f4990815.png';
 
 export function BrandLogoLoader({
   variant = 'section',
   label = '読み込み中',
+  logoSrc,
   className = '',
 }: BrandLogoLoaderProps) {
   const prefersReducedMotion = useReducedMotion();
+  const [cachedRef, setCachedRef] = useState<string>(() =>
+    getCachedHeaderLogoRef(),
+  );
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    return subscribeHeaderLogoChange(() => {
+      setCachedRef(getCachedHeaderLogoRef());
+    });
+  }, []);
+
+  const activeRef = (logoSrc !== undefined ? logoSrc : cachedRef).trim();
+  const { resolvedSrc, hasError } = useResolvedMediaSrc(activeRef);
+  const cachedResolved = activeRef ? getCachedHeaderLogoResolved(activeRef) : '';
+  const candidateSrc = resolvedSrc || cachedResolved;
+
+  useEffect(() => {
+    setFailedSrc(null);
+  }, [activeRef, candidateSrc]);
+
+  useEffect(() => {
+    if (activeRef && resolvedSrc && extractMediaId(activeRef)) {
+      setCachedHeaderLogoResolved(activeRef, resolvedSrc);
+    }
+  }, [activeRef, resolvedSrc]);
+
+  const useDefault =
+    !activeRef ||
+    (!candidateSrc && hasError) ||
+    (Boolean(candidateSrc) && failedSrc === candidateSrc);
+
+  const finalLogoSrc = useDefault
+    ? DEFAULT_SITE_LOGO_SRC
+    : candidateSrc || DEFAULT_SITE_LOGO_SRC;
 
   const containerClass =
     variant === 'fullscreen'
@@ -26,10 +69,10 @@ export function BrandLogoLoader({
 
   const logoSizeClass =
     variant === 'fullscreen'
-      ? 'w-56 sm:w-72 md:w-80'
+      ? 'max-w-[14rem] sm:max-w-[18rem] md:max-w-[20rem] max-h-28 sm:max-h-36 w-auto h-auto'
       : variant === 'media'
-        ? 'w-24 sm:w-32 max-w-[62%]'
-        : 'w-44 sm:w-56';
+        ? 'max-w-[62%] max-h-14 sm:max-h-16 w-auto h-auto'
+        : 'max-w-[11rem] sm:max-w-[14rem] max-h-20 sm:max-h-24 w-auto h-auto';
 
   const topBarHeightClass =
     variant === 'fullscreen' ? 'h-[3px]' : 'h-[2px]';
@@ -73,7 +116,7 @@ export function BrandLogoLoader({
         )}
       </div>
 
-      {/* Centered rhythmic KOU Gadget logo reveal */}
+      {/* Centered rhythmic brand logo reveal */}
       <motion.div
         initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.975 }}
         animate={
@@ -97,10 +140,16 @@ export function BrandLogoLoader({
         className="flex items-center justify-center px-6"
       >
         <img
-          src={BRAND_LOGO_SRC}
+          key={finalLogoSrc}
+          src={finalLogoSrc}
           alt="KOU Gadget"
           referrerPolicy="no-referrer"
-          className={`${logoSizeClass} h-auto object-contain select-none dark:brightness-125`}
+          onError={() => {
+            if (!useDefault && candidateSrc) {
+              setFailedSrc(candidateSrc);
+            }
+          }}
+          className={`${logoSizeClass} object-contain select-none dark:brightness-125`}
         />
       </motion.div>
 

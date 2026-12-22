@@ -7,6 +7,7 @@ import {
   type SiteSettings,
 } from '../types/blog';
 import { CoverImage } from './CoverImage';
+import { ProfileAvatar } from './ProfileAvatar';
 import { SocialLinks } from './SocialLinks';
 
 export interface TocHeading {
@@ -99,8 +100,6 @@ export function BlogSidebar({
     return [...featured, ...rest].slice(0, 4);
   }, [articles]);
 
-  const initialLetter = settings.authorName.trim().charAt(0).toUpperCase() || 'K';
-
   return (
     <aside className="space-y-6 lg:sticky lg:top-24 self-start">
       {tocHeadings && tocHeadings.length > 0 && (
@@ -152,9 +151,12 @@ export function BlogSidebar({
 
         <div className="px-5 pb-5">
           <div className="-mt-7 mb-3 relative z-10 flex items-end">
-            <div className="w-14 h-14 rounded-full border-2 border-white dark:border-[#181816] bg-[#161614] dark:bg-stone-100 text-white dark:text-[#161614] flex items-center justify-center text-xl font-semibold shadow-xs">
-              {initialLetter}
-            </div>
+            <ProfileAvatar
+              src={settings.profileAvatarImage}
+              authorName={settings.authorName}
+              sizeClass="w-14 h-14"
+              textSizeClass="text-xl"
+            />
           </div>
 
           <h2 className="text-base font-semibold text-[#161614] dark:text-[#F2F0EB]">
