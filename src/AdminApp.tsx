@@ -61,6 +61,7 @@ type AdminRoute =
       view: 'editor';
       articleId?: string;
       initialDraft?: Partial<ArticleFormInput>;
+      sourceStockId?: string;
       draftKey?: string;
     }
   | { view: 'preview'; articleId: string };
@@ -382,16 +383,18 @@ function AdminShell() {
   const handleSaveStock = async (
     input: ArticleStockFormInput,
     existingId?: string,
-  ) => {
+  ): Promise<ArticleStock | void> => {
     if (!user) return;
+    let saved: ArticleStock | undefined;
     if (existingId) {
       await updateArticleStock(existingId, input);
       showToast('記事ストックを更新しました。');
     } else {
-      await createArticleStock(input, user.uid);
+      saved = await createArticleStock(input, user.uid);
       showToast('記事ストックに保存しました。');
     }
     await refreshAdminData();
+    return saved;
   };
 
   const handleUpdateStockStatus = async (
@@ -431,6 +434,7 @@ function AdminShell() {
           ? [{ source: stock.title, url: stock.referenceUrl, quote: '' }]
           : [],
       },
+      sourceStockId: stock.id,
       draftKey: `stock-${stock.id}-${Date.now()}`,
     });
     showToast('ストック内容を新規記事エディタに読み込みました。');
@@ -619,7 +623,9 @@ function AdminShell() {
             onDuplicateArticle={handleDuplicate}
             onDeleteArticle={handleDelete}
             onSeedStarters={handleSeedStarters}
-            onSaveStock={handleSaveStock}
+            onSaveStock={async (input, existingId) => {
+              await handleSaveStock(input, existingId);
+            }}
             onUpdateStockStatus={handleUpdateStockStatus}
             onDeleteStock={handleDeleteStock}
             onPromoteStockToDraft={handlePromoteStockToDraft}
@@ -643,6 +649,8 @@ function AdminShell() {
             key={editingArticle?.id ?? route.draftKey ?? 'new-article'}
             existingArticle={editingArticle}
             initialDraft={route.initialDraft ?? null}
+            initialStockId={route.sourceStockId ?? null}
+            stocks={adminStocks}
             authorId={user?.uid ?? ''}
             defaultAuthorName={siteSettings.authorName || user?.displayName || 'KOU'}
             siteSettings={siteSettings}
@@ -650,6 +658,8 @@ function AdminShell() {
             isSaving={isSavingEditor}
             onCancel={() => setRoute({ view: 'studio' })}
             onSave={handleSaveEditor}
+            onSaveStock={handleSaveStock}
+            onDeleteStock={handleDeleteStock}
           />
         )}
 

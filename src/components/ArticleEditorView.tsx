@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bold,
+  Bookmark,
   ChevronDown,
   ChevronUp,
   Code2,
@@ -58,11 +59,14 @@ import {
   type ArticleFormInput,
   type ArticleSpec,
   type ArticleStatus,
+  type ArticleStock,
+  type ArticleStockFormInput,
   type SiteSettings,
 } from '../types/blog';
 import { ArticleCitations } from './ArticleCitations';
 import { ArticleDetailView } from './ArticleDetailView';
 import { CoverImage } from './CoverImage';
+import { EditorStockDrawer } from './EditorStockDrawer';
 import { Header } from './Header';
 import { MarkdownBody } from './MarkdownBody';
 import { SiteAnnouncementBar, SiteFooter } from './PublicSiteChrome';
@@ -70,6 +74,8 @@ import { SiteAnnouncementBar, SiteFooter } from './PublicSiteChrome';
 interface ArticleEditorViewProps {
   existingArticle: Article | null;
   initialDraft?: Partial<ArticleFormInput> | null;
+  initialStockId?: string | null;
+  stocks?: ArticleStock[];
   authorId: string;
   defaultAuthorName: string;
   siteSettings?: SiteSettings;
@@ -77,6 +83,11 @@ interface ArticleEditorViewProps {
   isSaving: boolean;
   onCancel: () => void;
   onSave: (input: ArticleFormInput, targetStatus: ArticleStatus) => Promise<void>;
+  onSaveStock?: (
+    input: ArticleStockFormInput,
+    existingId?: string,
+  ) => Promise<ArticleStock | void>;
+  onDeleteStock?: (id: string) => Promise<void>;
 }
 
 type EditorPaneMode = 'split' | 'write' | 'preview';
@@ -85,6 +96,8 @@ type ImageModalTab = 'upload' | 'url' | 'library';
 export function ArticleEditorView({
   existingArticle,
   initialDraft,
+  initialStockId = null,
+  stocks = [],
   authorId,
   defaultAuthorName,
   siteSettings = DEFAULT_SITE_SETTINGS,
@@ -92,12 +105,16 @@ export function ArticleEditorView({
   isSaving,
   onCancel,
   onSave,
+  onSaveStock,
+  onDeleteStock,
 }: ArticleEditorViewProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const inlineFileInputRef = useRef<HTMLInputElement | null>(null);
   const coverFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [paneMode, setPaneMode] = useState<EditorPaneMode>('split');
+  const [isStockDrawerOpen, setIsStockDrawerOpen] = useState(false);
+  const [activeStockId, setActiveStockId] = useState<string | null>(initialStockId);
   const [title, setTitle] = useState(existingArticle?.title ?? initialDraft?.title ?? '');
   const [slug, setSlug] = useState(existingArticle?.slug ?? initialDraft?.slug ?? '');
   const [slugTouched, setSlugTouched] = useState(
@@ -691,6 +708,46 @@ export function ArticleEditorView({
     setIsGeminiModalOpen(false);
   };
 
+  const handleLoadStockIntoEditor = (stock: ArticleStock) => {
+    setTitle(stock.title);
+    if (!slugTouched) {
+      setSlug(sanitizeSlug(stock.title, ''));
+    }
+    setCategory(stock.category);
+    if (stock.content) {
+      setContent(stock.content);
+    }
+    if (stock.tags.length > 0) {
+      setTags(stock.tags);
+    }
+    if (stock.referenceUrl) {
+      setCitations((prev) => {
+        if (prev.some((c) => c.url === stock.referenceUrl)) return prev;
+        return [
+          ...prev,
+          { source: stock.title, url: stock.referenceUrl, quote: '' },
+        ].slice(0, ARTICLE_LIMITS.citationsMaxCount);
+      });
+    }
+    setActiveStockId(stock.id);
+    setIsDirty(true);
+  };
+
+  const handleInsertStockContent = (
+    markdown: string,
+    mode: 'cursor' | 'append',
+  ) => {
+    const snippet = `\n${markdown.trim()}\n`;
+    if (mode === 'append') {
+      setContent((prev) =>
+        `${prev.trimEnd()}\n${snippet}`.slice(0, ARTICLE_LIMITS.contentMax),
+      );
+      setIsDirty(true);
+    } else {
+      insertMarkdown(snippet, 0);
+    }
+  };
+
   const handleSubmit = async (targetStatus: ArticleStatus) => {
     setValidationError(null);
     if (!title.trim()) {
@@ -800,6 +857,21 @@ export function ArticleEditorView({
                 <span>プレビュー</span>
               </button>
             </div>
+
+            {onSaveStock && onDeleteStock && (
+              <button
+                type="button"
+                onClick={() => setIsStockDrawerOpen(true)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeStockId
+                    ? 'border-[#1E40AF]/45 bg-[#1E40AF]/10 text-[#1E40AF] dark:border-[#93C5FD]/45 dark:bg-[#93C5FD]/15 dark:text-[#93C5FD] hover:bg-[#1E40AF]/15'
+                    : 'border-stone-300 dark:border-stone-700 bg-white dark:bg-[#181816] text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800'
+                }`}
+              >
+                <Bookmark className="w-3.5 h-3.5" />
+                <span>{activeStockId ? 'ストック編集（連携中）' : 'ストック'}</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -2439,6 +2511,27 @@ export function ArticleEditorView({
             </div>
           </div>
         </div>
+      )}
+
+      {onSaveStock && onDeleteStock && (
+        <EditorStockDrawer
+          isOpen={isStockDrawerOpen}
+          stocks={stocks}
+          activeStockId={activeStockId}
+          editorSnapshot={{
+            title,
+            category,
+            content,
+            tags,
+            referenceUrl: citations.find((c) => c.url.trim())?.url.trim() ?? '',
+          }}
+          onClose={() => setIsStockDrawerOpen(false)}
+          onChangeActiveStockId={setActiveStockId}
+          onSaveStock={onSaveStock}
+          onDeleteStock={onDeleteStock}
+          onLoadStockIntoEditor={handleLoadStockIntoEditor}
+          onInsertStockContent={handleInsertStockContent}
+        />
       )}
     </div>
   );
