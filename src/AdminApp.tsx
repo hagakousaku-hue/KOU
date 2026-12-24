@@ -3,7 +3,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { MotionConfig } from 'motion/react';
 import { ArrowLeft, ExternalLink, Moon, Sun } from 'lucide-react';
-import { AdminStudioView } from './components/AdminStudioView';
+import { AdminStudioView, type AdminStudioTab } from './components/AdminStudioView';
 import { ArticleDetailView } from './components/ArticleDetailView';
 import { ArticleEditorView } from './components/ArticleEditorView';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -33,11 +33,21 @@ import {
 } from './lib/notifications';
 import { fetchSiteSettings, saveSiteSettings } from './lib/settings';
 import {
+  createArticleStock,
+  deleteArticleStock,
+  fetchAllArticleStocksAdmin,
+  updateArticleStock,
+  updateArticleStockStatus,
+} from './lib/stocks';
+import {
   DEFAULT_SITE_SETTINGS,
   OWNER_EMAIL,
   type Article,
   type ArticleFormInput,
   type ArticleStatus,
+  type ArticleStock,
+  type ArticleStockFormInput,
+  type ArticleStockStatus,
   type NotificationFormInput,
   type NotificationItem,
   type SiteSettings,
@@ -65,6 +75,7 @@ function AdminShell() {
     headerLogoImage: getCachedHeaderLogoRef(),
   }));
   const [adminArticles, setAdminArticles] = useState<Article[]>([]);
+  const [adminStocks, setAdminStocks] = useState<ArticleStock[]>([]);
   const [adminNotifications, setAdminNotifications] = useState<NotificationItem[]>(
     [],
   );
@@ -72,6 +83,7 @@ function AdminShell() {
   const [isLoadingAdmin, setIsLoadingAdmin] = useState(false);
 
   const [route, setRoute] = useState<AdminRoute>({ view: 'studio' });
+  const [studioTab, setStudioTab] = useState<AdminStudioTab>('articles');
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [isSavingEditor, setIsSavingEditor] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -106,17 +118,24 @@ function AdminShell() {
   const refreshAdminData = useCallback(async () => {
     setIsLoadingAdmin(true);
     try {
-      const [list, loadedSettings, loadedLikes, loadedNotifications] =
-        await Promise.all([
-          fetchAllArticlesAdmin(),
-          fetchSiteSettings(),
-          fetchAllArticleLikes().catch(() => ({} as Record<string, number>)),
-          fetchAllNotificationsAdmin().catch(() => [] as NotificationItem[]),
-        ]);
+      const [
+        list,
+        loadedSettings,
+        loadedLikes,
+        loadedNotifications,
+        loadedStocks,
+      ] = await Promise.all([
+        fetchAllArticlesAdmin(),
+        fetchSiteSettings(),
+        fetchAllArticleLikes().catch(() => ({} as Record<string, number>)),
+        fetchAllNotificationsAdmin().catch(() => [] as NotificationItem[]),
+        fetchAllArticleStocksAdmin().catch(() => [] as ArticleStock[]),
+      ]);
       setAdminArticles(list);
       setSiteSettings(loadedSettings);
       setLikeCounts(loadedLikes);
       setAdminNotifications(loadedNotifications);
+      setAdminStocks(loadedStocks);
     } finally {
       setIsLoadingAdmin(false);
     }
@@ -140,6 +159,7 @@ function AdminShell() {
       if (!nextUser || !nextUser.emailVerified) {
         setIsAdmin(false);
         setAdminArticles([]);
+        setAdminStocks([]);
         setAuthReady(true);
         return;
       }
@@ -359,6 +379,63 @@ function AdminShell() {
     }
   };
 
+  const handleSaveStock = async (
+    input: ArticleStockFormInput,
+    existingId?: string,
+  ) => {
+    if (!user) return;
+    if (existingId) {
+      await updateArticleStock(existingId, input);
+      showToast('記事ストックを更新しました。');
+    } else {
+      await createArticleStock(input, user.uid);
+      showToast('記事ストックに保存しました。');
+    }
+    await refreshAdminData();
+  };
+
+  const handleUpdateStockStatus = async (
+    id: string,
+    status: ArticleStockStatus,
+  ) => {
+    setActionBusyId(id);
+    try {
+      await updateArticleStockStatus(id, status);
+      await refreshAdminData();
+      showToast('ストックのステータスを更新しました。');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleDeleteStock = async (id: string) => {
+    setActionBusyId(id);
+    try {
+      await deleteArticleStock(id);
+      await refreshAdminData();
+      showToast('記事ストックを削除しました。');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handlePromoteStockToDraft = (stock: ArticleStock) => {
+    setRoute({
+      view: 'editor',
+      initialDraft: {
+        title: stock.title,
+        category: stock.category,
+        content: stock.content,
+        tags: stock.tags,
+        citations: stock.referenceUrl
+          ? [{ source: stock.title, url: stock.referenceUrl, quote: '' }]
+          : [],
+      },
+      draftKey: `stock-${stock.id}-${Date.now()}`,
+    });
+    showToast('ストック内容を新規記事エディタに読み込みました。');
+  };
+
   const isInSitePreview = route.view === 'preview' && previewArticle !== null;
 
   return (
@@ -440,9 +517,12 @@ function AdminShell() {
           >
             <button
               type="button"
-              onClick={() => setRoute({ view: 'studio' })}
+              onClick={() => {
+                setStudioTab('articles');
+                setRoute({ view: 'studio' });
+              }}
               className={`whitespace-nowrap shrink-0 cursor-pointer ${
-                route.view === 'studio'
+                route.view === 'studio' && studioTab !== 'stocks'
                   ? 'text-[#161614] dark:text-[#F2F0EB]'
                   : 'hover:text-[#161614] dark:hover:text-[#F2F0EB]'
               }`}
@@ -450,17 +530,33 @@ function AdminShell() {
               管理一覧
             </button>
             {isAdmin && (
-              <button
-                type="button"
-                onClick={() => setRoute({ view: 'editor' })}
-                className={`whitespace-nowrap shrink-0 cursor-pointer ${
-                  route.view === 'editor'
-                    ? 'text-[#161614] dark:text-[#F2F0EB]'
-                    : 'hover:text-[#161614] dark:hover:text-[#F2F0EB]'
-                }`}
-              >
-                新規執筆
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudioTab('stocks');
+                    setRoute({ view: 'studio' });
+                  }}
+                  className={`whitespace-nowrap shrink-0 cursor-pointer ${
+                    route.view === 'studio' && studioTab === 'stocks'
+                      ? 'text-[#161614] dark:text-[#F2F0EB]'
+                      : 'hover:text-[#161614] dark:hover:text-[#F2F0EB]'
+                  }`}
+                >
+                  記事ストック
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRoute({ view: 'editor' })}
+                  className={`whitespace-nowrap shrink-0 cursor-pointer ${
+                    route.view === 'editor'
+                      ? 'text-[#161614] dark:text-[#F2F0EB]'
+                      : 'hover:text-[#161614] dark:hover:text-[#F2F0EB]'
+                  }`}
+                >
+                  新規執筆
+                </button>
+              </>
             )}
             <button
               type="button"
@@ -500,11 +596,14 @@ function AdminShell() {
             authReady={authReady}
             isAdmin={isAdmin}
             articles={adminArticles}
+            stocks={adminStocks}
             notifications={adminNotifications}
             likeCounts={likeCounts}
             siteSettings={siteSettings}
             isLoading={isLoadingAdmin}
             actionBusyId={actionBusyId}
+            activeTab={studioTab}
+            onChangeTab={setStudioTab}
             onSignIn={async () => {
               await signInWithGoogle();
             }}
@@ -520,6 +619,10 @@ function AdminShell() {
             onDuplicateArticle={handleDuplicate}
             onDeleteArticle={handleDelete}
             onSeedStarters={handleSeedStarters}
+            onSaveStock={handleSaveStock}
+            onUpdateStockStatus={handleUpdateStockStatus}
+            onDeleteStock={handleDeleteStock}
+            onPromoteStockToDraft={handlePromoteStockToDraft}
             onSaveNotification={handleSaveNotification}
             onToggleNotificationActive={handleToggleNotificationActive}
             onDeleteNotification={handleDeleteNotification}

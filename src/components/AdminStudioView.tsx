@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   Bell,
+  Bookmark,
   Check,
   Copy,
   ExternalLink,
@@ -36,10 +37,14 @@ import {
   type Article,
   type ArticleCategory,
   type ArticleStatus,
+  type ArticleStock,
+  type ArticleStockFormInput,
+  type ArticleStockStatus,
   type NotificationFormInput,
   type NotificationItem,
   type SiteSettings,
 } from '../types/blog';
+import { AdminArticleStocksManager } from './AdminArticleStocksManager';
 import { AdminNotificationsManager } from './AdminNotificationsManager';
 import { BrandLogoLoader } from './BrandLogoLoader';
 import { CoverImage } from './CoverImage';
@@ -47,16 +52,26 @@ import { GeminiStudioPanel } from './GeminiStudioPanel';
 import { ProfileAvatar } from './ProfileAvatar';
 import { DEFAULT_SITE_LOGO_SRC, SiteLogoImage } from './SiteLogoImage';
 
+export type AdminStudioTab =
+  | 'articles'
+  | 'stocks'
+  | 'notifications'
+  | 'assistant'
+  | 'profile';
+
 interface AdminStudioViewProps {
   user: User | null;
   authReady: boolean;
   isAdmin: boolean;
   articles: Article[];
+  stocks: ArticleStock[];
   notifications: NotificationItem[];
   likeCounts?: Record<string, number>;
   siteSettings: SiteSettings;
   isLoading: boolean;
   actionBusyId: string | null;
+  activeTab?: AdminStudioTab;
+  onChangeTab?: (tab: AdminStudioTab) => void;
   onSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onCreateNew: () => void;
@@ -67,6 +82,16 @@ interface AdminStudioViewProps {
   onDuplicateArticle: (article: Article) => Promise<void>;
   onDeleteArticle: (articleId: string) => Promise<void>;
   onSeedStarters: () => Promise<void>;
+  onSaveStock: (
+    input: ArticleStockFormInput,
+    existingId?: string,
+  ) => Promise<void>;
+  onUpdateStockStatus: (
+    id: string,
+    status: ArticleStockStatus,
+  ) => Promise<void>;
+  onDeleteStock: (id: string) => Promise<void>;
+  onPromoteStockToDraft: (stock: ArticleStock) => void;
   onSaveNotification: (
     input: NotificationFormInput,
     existingId?: string,
@@ -99,11 +124,14 @@ export function AdminStudioView({
   authReady,
   isAdmin,
   articles,
+  stocks,
   notifications,
   likeCounts = {},
   siteSettings,
   isLoading,
   actionBusyId,
+  activeTab,
+  onChangeTab,
   onSignIn,
   onSignOut,
   onCreateNew,
@@ -114,6 +142,10 @@ export function AdminStudioView({
   onDuplicateArticle,
   onDeleteArticle,
   onSeedStarters,
+  onSaveStock,
+  onUpdateStockStatus,
+  onDeleteStock,
+  onPromoteStockToDraft,
   onSaveNotification,
   onToggleNotificationActive,
   onDeleteNotification,
@@ -121,7 +153,12 @@ export function AdminStudioView({
   onToggleSitePaused,
   onOpenGeneratedDraft,
 }: AdminStudioViewProps) {
-  const [studioTab, setStudioTab] = useState<'articles' | 'notifications' | 'assistant' | 'profile'>('articles');
+  const [internalTab, setInternalTab] = useState<AdminStudioTab>('articles');
+  const studioTab = activeTab ?? internalTab;
+  const setStudioTab = (next: AdminStudioTab) => {
+    setInternalTab(next);
+    onChangeTab?.(next);
+  };
   const [statusFilter, setStatusFilter] = useState<'all' | ArticleStatus>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | ArticleCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -517,7 +554,7 @@ export function AdminStudioView({
         </div>
       </section>
 
-      {/* Studio Mode Switcher: Articles vs Notifications vs Assistant vs Profile */}
+      {/* Studio Mode Switcher: Articles vs Stocks vs Notifications vs Assistant vs Profile */}
       <div className="pt-5 flex items-center gap-2 overflow-x-auto">
         <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-stone-200/60 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800">
           <button
@@ -530,6 +567,18 @@ export function AdminStudioView({
             }`}
           >
             記事一覧と管理 ({articles.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStudioTab('stocks')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              studioTab === 'stocks'
+                ? 'bg-white dark:bg-stone-800 text-[#161614] dark:text-[#F2F0EB] shadow-xs'
+                : 'text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB]'
+            }`}
+          >
+            <Bookmark className="w-3.5 h-3.5 text-[#1E40AF] dark:text-[#93C5FD]" />
+            <span>記事ストック ({stocks.length})</span>
           </button>
           <button
             type="button"
@@ -572,6 +621,19 @@ export function AdminStudioView({
           </button>
         </div>
       </div>
+
+      {/* TAB: Article Stocks Manager */}
+      {studioTab === 'stocks' && (
+        <AdminArticleStocksManager
+          stocks={stocks}
+          isLoading={isLoading}
+          actionBusyId={actionBusyId}
+          onSaveStock={onSaveStock}
+          onUpdateStockStatus={onUpdateStockStatus}
+          onDeleteStock={onDeleteStock}
+          onPromoteToDraft={onPromoteStockToDraft}
+        />
+      )}
 
       {/* TAB: Notifications Manager */}
       {studioTab === 'notifications' && (

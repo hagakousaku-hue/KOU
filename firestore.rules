@@ -272,6 +272,26 @@ service cloud.firestore {
       data.updatedAt is timestamp;
     }
 
+    function isValidArticleStock(data) {
+      return data.keys().hasAll([
+        'title', 'category', 'content', 'referenceUrl',
+        'tags', 'status', 'authorId', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'category', 'content', 'referenceUrl',
+        'tags', 'status', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+      data.category in ['Apple製品', 'ガジェット', 'AI活用', 'その他'] &&
+      data.content is string && data.content.size() <= 60000 &&
+      data.referenceUrl is string && data.referenceUrl.size() <= 500 &&
+      (data.referenceUrl == '' || data.referenceUrl.matches('^https?://.*')) &&
+      isValidTagList(data.tags) &&
+      data.status in ['idea', 'writing', 'ready'] &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
     match /articles/{articleId} {
       allow get: if isValidId(articleId) && (isAdmin() || (resource != null && existing().status == 'published'));
@@ -453,6 +473,35 @@ service cloud.firestore {
         );
 
       allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    match /article_stocks/{stockId} {
+      allow get: if isAdmin() && isValidId(stockId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(stockId) &&
+        isValidArticleStock(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(stockId) &&
+        isValidArticleStock(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'content', 'referenceUrl',
+            'tags', 'status', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isAdmin() && isValidId(stockId);
     }
   }
 }

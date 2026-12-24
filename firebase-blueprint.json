@@ -476,6 +476,62 @@
         }
       },
       "required": ["title", "body", "linkUrl", "isActive", "authorId", "createdAt", "updatedAt"]
+    },
+    "ArticleStock": {
+      "title": "ArticleStock",
+      "description": "Admin-only stocked article idea, outline, or draft memo saved before publishing.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Apple製品", "ガジェット", "AI活用", "その他"]
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 60000
+        },
+        "referenceUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 6 short topic tags."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["idea", "writing", "ready"]
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "content",
+        "referenceUrl",
+        "tags",
+        "status",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -526,6 +582,12 @@
         "$ref": "#/entities/NotificationItem"
       },
       "description": "Header bell notifications. Publicly readable when isActive is true; full read/write restricted to verified blog admins."
+    },
+    "/article_stocks/{stockId}": {
+      "schema": {
+        "$ref": "#/entities/ArticleStock"
+      },
+      "description": "Admin-only stocked article ideas, outlines, and draft memos. All operations strictly restricted to verified blog admins."
     }
   }
 }

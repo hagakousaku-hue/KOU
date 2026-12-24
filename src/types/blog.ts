@@ -244,3 +244,42 @@ export const NOTIFICATION_LIMITS = {
   linkUrlMax: 300,
 } as const;
 
+export type ArticleStockStatus = 'idea' | 'writing' | 'ready';
+
+export const ARTICLE_STOCK_STATUS_LABELS: Record<ArticleStockStatus, string> = {
+  idea: 'ネタ',
+  writing: '作成中',
+  ready: '執筆準備OK',
+};
+
+export interface ArticleStock {
+  id: string;
+  title: string;
+  category: ArticleCategory;
+  content: string;
+  referenceUrl: string;
+  tags: string[];
+  status: ArticleStockStatus;
+  authorId: string;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface ArticleStockFormInput {
+  title: string;
+  category: ArticleCategory;
+  content: string;
+  referenceUrl: string;
+  tags: string[];
+  status: ArticleStockStatus;
+}
+
+export const ARTICLE_STOCK_LIMITS = {
+  titleMax: 160,
+  contentMax: 60000,
+  referenceUrlMax: 500,
+  tagsMaxCount: 6,
+  tagMaxLength: 30,
+} as const;
+
+
