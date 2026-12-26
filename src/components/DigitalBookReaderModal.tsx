@@ -29,6 +29,22 @@ interface SpreadSlot {
   pages: number[];
 }
 
+interface PageTurnAnim {
+  id: number;
+  fromPages: number[];
+  toPages: number[];
+  visualFlipDir: 'to-left' | 'to-right';
+  isForward: boolean;
+  mode: 'spread' | 'single' | 'cover-bridge';
+}
+
+function getVisualOrder(pages: number[], isRtl: boolean): number[] {
+  if (pages.length === 2) {
+    return isRtl ? [pages[1], pages[0]] : [pages[0], pages[1]];
+  }
+  return pages;
+}
+
 function buildSpreads(totalPages: number, isSpreadMode: boolean): SpreadSlot[] {
   const safeTotal = Math.max(1, totalPages);
   if (!isSpreadMode || safeTotal === 1) {
@@ -49,70 +65,62 @@ function buildSpreads(totalPages: number, isSpreadMode: boolean): SpreadSlot[] {
   return slots;
 }
 
-function BookPageCanvas({
+function getPageAspect(
+  pagesMap: Record<number, DigitalBookPage | null>,
+  pageNum?: number,
+): number {
+  const p = pageNum ? pagesMap[pageNum] : null;
+  if (p && p.width > 0 && p.height > 0) {
+    return p.width / p.height;
+  }
+  return 210 / 297;
+}
+
+function BookSheetFace({
   bookId,
   pageNumber,
   pageData,
   isLoading,
   side,
-  isSingleCentered,
-  isZoomed,
+  className = '',
 }: {
   bookId: string;
   pageNumber: number;
   pageData: DigitalBookPage | null;
   isLoading: boolean;
   side: 'left' | 'right' | 'single';
-  isSingleCentered: boolean;
-  isZoomed: boolean;
+  className?: string;
 }) {
-  const gutterShadowClass =
+  const gutterOverlay =
     side === 'left'
-      ? 'after:pointer-events-none after:content-[""] after:absolute after:inset-y-0 after:right-0 after:w-8 after:bg-gradient-to-l after:from-black/18 after:via-black/5 after:to-transparent'
+      ? 'bg-gradient-to-l from-black/[0.18] via-black/[0.04] to-transparent w-9 right-0'
       : side === 'right'
-        ? 'after:pointer-events-none after:content-[""] after:absolute after:inset-y-0 after:left-0 after:w-8 after:bg-gradient-to-r after:from-black/18 after:via-black/5 after:to-transparent'
+        ? 'bg-gradient-to-r from-black/[0.18] via-black/[0.04] to-transparent w-9 left-0'
         : '';
 
-  const radiusClass =
+  const outerEdgeOverlay =
     side === 'left'
-      ? 'rounded-l-[3px]'
+      ? 'bg-gradient-to-r from-black/[0.05] to-transparent w-3 left-0'
       : side === 'right'
-        ? 'rounded-r-[3px]'
-        : 'rounded-[3px]';
+        ? 'bg-gradient-to-l from-black/[0.05] to-transparent w-3 right-0'
+        : '';
 
   return (
     <div
       data-book-page={`${bookId}-${pageNumber}`}
-      className={`relative bg-[#FCFBF8] overflow-hidden select-none flex items-center justify-center ${radiusClass} ${gutterShadowClass} ${
-        isSingleCentered
-          ? 'shadow-[0_24px_60px_rgba(0,0,0,0.52),0_2px_6px_rgba(0,0,0,0.3)]'
-          : ''
-      } ${
-        isZoomed
-          ? 'w-full max-w-[960px]'
-          : side === 'single'
-            ? 'max-h-[calc(100dvh-148px)] sm:max-h-[calc(100dvh-158px)] max-w-full'
-            : 'max-h-[calc(100dvh-164px)] max-w-[46vw]'
-      }`}
-      style={{
-        aspectRatio: pageData
-          ? `${pageData.width} / ${pageData.height}`
-          : '210 / 297',
-      }}
+      className={`relative w-full h-full bg-[#FCFBF8] overflow-hidden select-none flex items-center justify-center ${className}`}
     >
       {pageData ? (
         <img
           src={pageData.dataUrl}
           alt={`ページ ${pageNumber}`}
           draggable={false}
-          className="w-full h-full object-contain block"
+          className="w-full h-full object-contain block pointer-events-none"
         />
       ) : isLoading ? (
         <div className="flex flex-col items-center justify-center gap-2 text-stone-400 px-8 py-12">
           <Loader2 className="w-5 h-5 animate-spin" />
-          <span className="text-[11px] font-mono-tabular">
-            P.{pageNumber}
-          </span>
+          <span className="text-[11px] font-mono-tabular">P.{pageNumber}</span>
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center gap-2 text-stone-400 px-8 py-12 text-center">
@@ -122,9 +130,27 @@ function BookPageCanvas({
           </span>
         </div>
       )}
+
+      {gutterOverlay && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-y-0 ${gutterOverlay}`}
+        />
+      )}
+      {outerEdgeOverlay && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-y-0 ${outerEdgeOverlay}`}
+        />
+      )}
     </div>
   );
 }
+
+const SPREAD_FLIP_DURATION = 0.62;
+const SINGLE_FLIP_DURATION = 0.48;
+const COVER_BRIDGE_DURATION = 0.48;
+const PAGE_FLIP_EASE: [number, number, number, number] = [0.34, 0.04, 0.22, 1];
 
 export function DigitalBookReaderModal({
   book,
@@ -133,6 +159,8 @@ export function DigitalBookReaderModal({
   const prefersReducedMotion = useReducedMotion();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const flipTimerRef = useRef<number | null>(null);
+  const flipIdCounterRef = useRef(0);
 
   const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
@@ -144,12 +172,21 @@ export function DigitalBookReaderModal({
   const [showPagePicker, setShowPagePicker] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
-  const [turnDirection, setTurnDirection] = useState<1 | -1>(1);
+  const [turnAnim, setTurnAnim] = useState<PageTurnAnim | null>(null);
   const [pagesMap, setPagesMap] = useState<Record<number, DigitalBookPage | null>>({});
   const [loadingMap, setLoadingMap] = useState<Record<number, boolean>>({});
 
   const isSpreadActive = isDesktopViewport && userSpreadPref;
   const isRtl = book?.readingDirection === 'rtl';
+
+  const clearFlipTimer = useCallback(() => {
+    if (flipTimerRef.current !== null) {
+      window.clearTimeout(flipTimerRef.current);
+      flipTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearFlipTimer, [clearFlipTimer]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -163,8 +200,9 @@ export function DigitalBookReaderModal({
   // Reset reader state when opening a different book
   useEffect(() => {
     if (!book) return;
+    clearFlipTimer();
+    setTurnAnim(null);
     setCurrentPage(1);
-    setTurnDirection(1);
     setIsZoomed(false);
     setShowPagePicker(false);
     const initialMap: Record<number, DigitalBookPage | null> = {};
@@ -174,7 +212,7 @@ export function DigitalBookReaderModal({
     }
     setPagesMap(initialMap);
     setLoadingMap({});
-  }, [book?.id, book?.pageCount]);
+  }, [book?.id, book?.pageCount, clearFlipTimer]);
 
   // Lock page scroll while modal is open
   useEffect(() => {
@@ -252,38 +290,93 @@ export function DigitalBookReaderModal({
     };
   }, [book, spreads, activeSpreadIndex]);
 
+  const triggerTurn = useCallback(
+    (fromSpreadIdx: number, toSpreadIdx: number) => {
+      if (!book) return;
+      if (toSpreadIdx < 0 || toSpreadIdx >= spreads.length) return;
+      if (fromSpreadIdx === toSpreadIdx) return;
+
+      const fromSlot = spreads[fromSpreadIdx] ?? { pages: [currentPage] };
+      const toSlot = spreads[toSpreadIdx];
+      const isForward = toSpreadIdx > fromSpreadIdx;
+
+      setCurrentPage(toSlot.pages[0]);
+      setIsZoomed(false);
+
+      if (prefersReducedMotion || isZoomed) {
+        clearFlipTimer();
+        setTurnAnim(null);
+        return;
+      }
+
+      const fromVisual = getVisualOrder(fromSlot.pages, isRtl);
+      const toVisual = getVisualOrder(toSlot.pages, isRtl);
+
+      // In LTR forward turns the right leaf over to the left; RTL mirrors it.
+      const visualFlipDir: 'to-left' | 'to-right' = isRtl
+        ? isForward
+          ? 'to-right'
+          : 'to-left'
+        : isForward
+          ? 'to-left'
+          : 'to-right';
+
+      let mode: PageTurnAnim['mode'] = 'cover-bridge';
+      let durationMs = COVER_BRIDGE_DURATION * 1000;
+      if (!isSpreadActive && fromVisual.length === 1 && toVisual.length === 1) {
+        mode = 'single';
+        durationMs = SINGLE_FLIP_DURATION * 1000;
+      } else if (fromVisual.length === 2 && toVisual.length === 2) {
+        mode = 'spread';
+        durationMs = SPREAD_FLIP_DURATION * 1000;
+      }
+
+      clearFlipTimer();
+      flipIdCounterRef.current += 1;
+      const animId = flipIdCounterRef.current;
+
+      setTurnAnim({
+        id: animId,
+        fromPages: fromVisual,
+        toPages: toVisual,
+        visualFlipDir,
+        isForward,
+        mode,
+      });
+
+      flipTimerRef.current = window.setTimeout(() => {
+        setTurnAnim((curr) => (curr && curr.id === animId ? null : curr));
+        flipTimerRef.current = null;
+      }, durationMs + 40);
+    },
+    [book, spreads, currentPage, prefersReducedMotion, isZoomed, isRtl, isSpreadActive, clearFlipTimer],
+  );
+
   const canGoPrev = activeSpreadIndex > 0;
   const canGoNext = activeSpreadIndex < spreads.length - 1;
 
-  const goToSpread = useCallback(
-    (nextIndex: number) => {
-      if (nextIndex < 0 || nextIndex >= spreads.length) return;
-      const dir: 1 | -1 = nextIndex >= activeSpreadIndex ? 1 : -1;
-      setTurnDirection(dir);
-      setCurrentPage(spreads[nextIndex].pages[0]);
-      setIsZoomed(false);
-    },
-    [spreads, activeSpreadIndex],
-  );
-
   const goNext = useCallback(() => {
-    if (canGoNext) goToSpread(activeSpreadIndex + 1);
-  }, [canGoNext, goToSpread, activeSpreadIndex]);
+    if (canGoNext) triggerTurn(activeSpreadIndex, activeSpreadIndex + 1);
+  }, [canGoNext, triggerTurn, activeSpreadIndex]);
 
   const goPrev = useCallback(() => {
-    if (canGoPrev) goToSpread(activeSpreadIndex - 1);
-  }, [canGoPrev, goToSpread, activeSpreadIndex]);
+    if (canGoPrev) triggerTurn(activeSpreadIndex, activeSpreadIndex - 1);
+  }, [canGoPrev, triggerTurn, activeSpreadIndex]);
 
   const handleJumpToPage = useCallback(
     (pageNum: number) => {
       if (!book) return;
       const clamped = Math.max(1, Math.min(book.pageCount, pageNum));
-      setTurnDirection(clamped >= currentPage ? 1 : -1);
-      setCurrentPage(clamped);
+      const targetSpreadIdx = spreads.findIndex((s) => s.pages.includes(clamped));
       setShowPagePicker(false);
-      setIsZoomed(false);
+      if (targetSpreadIdx >= 0 && targetSpreadIdx !== activeSpreadIndex) {
+        triggerTurn(activeSpreadIndex, targetSpreadIdx);
+      } else {
+        setCurrentPage(clamped);
+        setIsZoomed(false);
+      }
     },
-    [book, currentPage],
+    [book, spreads, activeSpreadIndex, triggerTurn],
   );
 
   // Keyboard shortcuts
@@ -349,11 +442,9 @@ export function DigitalBookReaderModal({
     if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
 
     if (dx < 0) {
-      // Swiped left
       if (isRtl) goPrev();
       else goNext();
     } else {
-      // Swiped right
       if (isRtl) goNext();
       else goPrev();
     }
@@ -361,12 +452,7 @@ export function DigitalBookReaderModal({
 
   if (!book) return null;
 
-  const displayPagesInVisualOrder =
-    activeSpread.pages.length === 2
-      ? isRtl
-        ? [activeSpread.pages[1], activeSpread.pages[0]]
-        : [activeSpread.pages[0], activeSpread.pages[1]]
-      : activeSpread.pages;
+  const displayPagesInVisualOrder = getVisualOrder(activeSpread.pages, isRtl);
 
   const pageLabel =
     activeSpread.pages.length === 2
@@ -382,8 +468,6 @@ export function DigitalBookReaderModal({
         )
       : 100;
 
-  const visualSlideDir = isRtl ? -turnDirection : turnDirection;
-
   // Left-side button action depends on binding direction
   const leftBtnDisabled = isRtl ? !canGoNext : !canGoPrev;
   const rightBtnDisabled = isRtl ? !canGoPrev : !canGoNext;
@@ -391,6 +475,31 @@ export function DigitalBookReaderModal({
   const handleRightBtn = isRtl ? goPrev : goNext;
   const leftBtnLabel = isRtl ? '次のページ' : '前のページ';
   const rightBtnLabel = isRtl ? '前のページ' : '次のページ';
+
+  const getPageProps = (pageNum: number) => ({
+    bookId: book.id,
+    pageNumber: pageNum,
+    pageData: pagesMap[pageNum] ?? null,
+    isLoading: pagesMap[pageNum] === undefined || Boolean(loadingMap[pageNum]),
+  });
+
+  // Compute exact book box dimensions so the 3D turning leaf matches 1:1 with zero drift
+  const refSinglePageNum =
+    turnAnim?.mode === 'single'
+      ? turnAnim.toPages[0]
+      : displayPagesInVisualOrder[0] ?? 1;
+  const singlePageAspect = getPageAspect(pagesMap, refSinglePageNum);
+
+  const refSpreadLeftNum =
+    turnAnim?.mode === 'spread'
+      ? turnAnim.toPages[0]
+      : displayPagesInVisualOrder[0] ?? 1;
+  const spreadSingleAspect = getPageAspect(pagesMap, refSpreadLeftNum);
+  const spreadAspect = spreadSingleAspect * 2;
+
+  const isRenderingTwoPage =
+    turnAnim?.mode === 'spread' ||
+    (!turnAnim && displayPagesInVisualOrder.length === 2);
 
   return (
     <AnimatePresence>
@@ -429,6 +538,8 @@ export function DigitalBookReaderModal({
               <button
                 type="button"
                 onClick={() => {
+                  clearFlipTimer();
+                  setTurnAnim(null);
                   setUserSpreadPref((prev) => !prev);
                   setIsZoomed(false);
                 }}
@@ -451,7 +562,11 @@ export function DigitalBookReaderModal({
 
             <button
               type="button"
-              onClick={() => setIsZoomed((prev) => !prev)}
+              onClick={() => {
+                clearFlipTimer();
+                setTurnAnim(null);
+                setIsZoomed((prev) => !prev);
+              }}
               aria-label={isZoomed ? '全体表示に戻す' : '拡大して読む'}
               title={isZoomed ? '全体表示' : '拡大'}
               className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-stone-200 hover:bg-white/10 transition-colors cursor-pointer"
@@ -536,58 +651,467 @@ export function DigitalBookReaderModal({
             </>
           )}
 
-          {/* Open Book / Single Page Spread */}
-          <div
-            className="w-full flex items-center justify-center"
-            style={{ perspective: '1800px' }}
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={`${book.id}-${isSpreadActive ? 'spread' : 'single'}-${activeSpreadIndex}`}
-                initial={
-                  prefersReducedMotion
-                    ? { opacity: 1 }
-                    : { opacity: 0.35, x: visualSlideDir * 24, rotateY: visualSlideDir * -4 }
-                }
-                animate={{ opacity: 1, x: 0, rotateY: 0 }}
-                exit={
-                  prefersReducedMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0.25, x: visualSlideDir * -24, rotateY: visualSlideDir * 4 }
-                }
-                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                className={`flex items-center justify-center ${
-                  displayPagesInVisualOrder.length === 2
-                    ? 'shadow-[0_26px_65px_rgba(0,0,0,0.58),0_2px_8px_rgba(0,0,0,0.35)] rounded-[3px]'
-                    : ''
-                } ${isZoomed ? 'flex-col md:flex-row gap-2 md:gap-0' : ''}`}
-              >
-                {displayPagesInVisualOrder.map((pageNum, idx) => {
-                  const isTwoPage = displayPagesInVisualOrder.length === 2;
-                  const side: 'left' | 'right' | 'single' = isTwoPage
-                    ? idx === 0
-                      ? 'left'
-                      : 'right'
-                    : 'single';
+          {/* Physical 3D Book Stage */}
+          {isZoomed ? (
+            <div className="w-full flex flex-col md:flex-row items-center justify-center gap-2 md:gap-0">
+              {displayPagesInVisualOrder.map((pageNum, idx) => {
+                const isTwo = displayPagesInVisualOrder.length === 2;
+                const side: 'left' | 'right' | 'single' = isTwo
+                  ? idx === 0
+                    ? 'left'
+                    : 'right'
+                  : 'single';
+                return (
+                  <div
+                    key={pageNum}
+                    className="w-full max-w-[960px] shadow-[0_24px_60px_rgba(0,0,0,0.52)] rounded-[3px] overflow-hidden"
+                    style={{ aspectRatio: `${getPageAspect(pagesMap, pageNum)}` }}
+                  >
+                    <BookSheetFace {...getPageProps(pageNum)} side={side} />
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div
+              className="relative flex items-center justify-center w-full h-full"
+              style={{ perspective: isRenderingTwoPage ? '2200px' : '1600px' }}
+            >
+              {/* CASE 1: Desktop Two-Page Spread Flip Animation */}
+              {turnAnim?.mode === 'spread' ? (
+                (() => {
+                  const flippingToLeft = turnAnim.visualFlipDir === 'to-left';
+                  const baseLeftNum = flippingToLeft
+                    ? turnAnim.fromPages[0]
+                    : turnAnim.toPages[0];
+                  const baseRightNum = flippingToLeft
+                    ? turnAnim.toPages[1]
+                    : turnAnim.fromPages[1];
+                  const leafFrontNum = flippingToLeft
+                    ? turnAnim.fromPages[1]
+                    : turnAnim.fromPages[0];
+                  const leafBackNum = flippingToLeft
+                    ? turnAnim.toPages[0]
+                    : turnAnim.toPages[1];
+
                   return (
-                    <BookPageCanvas
-                      key={pageNum}
-                      bookId={book.id}
-                      pageNumber={pageNum}
-                      pageData={pagesMap[pageNum] ?? null}
-                      isLoading={
-                        pagesMap[pageNum] === undefined ||
-                        Boolean(loadingMap[pageNum])
-                      }
-                      side={side}
-                      isSingleCentered={!isTwoPage}
-                      isZoomed={isZoomed}
-                    />
+                    <div
+                      key={`spread-anim-${turnAnim.id}`}
+                      className="relative grid grid-cols-2 rounded-[4px] shadow-[0_28px_70px_rgba(0,0,0,0.62),0_4px_12px_rgba(0,0,0,0.35)] bg-[#ECEAE4]"
+                      style={{
+                        aspectRatio: `${spreadAspect}`,
+                        height: `min(calc(100dvh - 160px), calc(90vw / ${spreadAspect}))`,
+                        maxWidth: '90vw',
+                        transformStyle: 'preserve-3d',
+                      }}
+                    >
+                      {/* Stacked paper edge thickness */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none hidden sm:block absolute -left-[4px] inset-y-[3px] w-[4px] rounded-l-[2px] bg-[linear-gradient(to_right,#CFCBC2,#EAE6DD,#CFCBC2)] opacity-90"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none hidden sm:block absolute -right-[4px] inset-y-[3px] w-[4px] rounded-r-[2px] bg-[linear-gradient(to_left,#CFCBC2,#EAE6DD,#CFCBC2)] opacity-90"
+                      />
+
+                      {/* Stationary Base Left Page */}
+                      <div className="relative overflow-hidden rounded-l-[4px]">
+                        <BookSheetFace {...getPageProps(baseLeftNum)} side="left" />
+                        {/* Dynamic shadow cast across base left page */}
+                        <motion.div
+                          aria-hidden="true"
+                          initial={{ opacity: flippingToLeft ? 0 : 0.42 }}
+                          animate={{
+                            opacity: flippingToLeft
+                              ? [0, 0.08, 0.34, 0]
+                              : [0.42, 0.16, 0],
+                          }}
+                          transition={{
+                            duration: SPREAD_FLIP_DURATION,
+                            ease: PAGE_FLIP_EASE,
+                          }}
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-l from-black/55 via-black/15 to-transparent"
+                        />
+                      </div>
+
+                      {/* Stationary Base Right Page */}
+                      <div className="relative overflow-hidden rounded-r-[4px]">
+                        <BookSheetFace {...getPageProps(baseRightNum)} side="right" />
+                        {/* Dynamic shadow cast across base right page */}
+                        <motion.div
+                          aria-hidden="true"
+                          initial={{ opacity: flippingToLeft ? 0.42 : 0 }}
+                          animate={{
+                            opacity: flippingToLeft
+                              ? [0.42, 0.16, 0]
+                              : [0, 0.08, 0.34, 0],
+                          }}
+                          transition={{
+                            duration: SPREAD_FLIP_DURATION,
+                            ease: PAGE_FLIP_EASE,
+                          }}
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/55 via-black/15 to-transparent"
+                        />
+                      </div>
+
+                      {/* Turning 3D Leaf pivoted around the exact center spine */}
+                      <motion.div
+                        initial={{ rotateY: 0 }}
+                        animate={{ rotateY: flippingToLeft ? -180 : 180 }}
+                        transition={{
+                          duration: SPREAD_FLIP_DURATION,
+                          ease: PAGE_FLIP_EASE,
+                        }}
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          bottom: 0,
+                          width: '50%',
+                          ...(flippingToLeft
+                            ? { right: 0, transformOrigin: 'left center' }
+                            : { left: 0, transformOrigin: 'right center' }),
+                          transformStyle: 'preserve-3d',
+                          zIndex: 10,
+                          willChange: 'transform',
+                        }}
+                      >
+                        {/* Front of turning leaf */}
+                        <div
+                          className={`absolute inset-0 overflow-hidden shadow-[0_14px_38px_rgba(0,0,0,0.34)] ${
+                            flippingToLeft ? 'rounded-r-[4px]' : 'rounded-l-[4px]'
+                          }`}
+                          style={{
+                            backfaceVisibility: 'hidden',
+                            WebkitBackfaceVisibility: 'hidden',
+                          }}
+                        >
+                          <BookSheetFace
+                            {...getPageProps(leafFrontNum)}
+                            side={flippingToLeft ? 'right' : 'left'}
+                          />
+                          {/* Curved light & shading as paper bends over spine */}
+                          <motion.div
+                            aria-hidden="true"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: [0, 0.28, 0.42] }}
+                            transition={{
+                              duration: SPREAD_FLIP_DURATION * 0.52,
+                              ease: 'easeIn',
+                            }}
+                            className={`pointer-events-none absolute inset-0 ${
+                              flippingToLeft
+                                ? 'bg-gradient-to-r from-black/35 via-white/15 to-black/25'
+                                : 'bg-gradient-to-l from-black/35 via-white/15 to-black/25'
+                            }`}
+                          />
+                        </div>
+
+                        {/* Back of turning leaf */}
+                        <div
+                          className={`absolute inset-0 overflow-hidden shadow-[0_14px_38px_rgba(0,0,0,0.34)] ${
+                            flippingToLeft ? 'rounded-l-[4px]' : 'rounded-r-[4px]'
+                          }`}
+                          style={{
+                            backfaceVisibility: 'hidden',
+                            WebkitBackfaceVisibility: 'hidden',
+                            transform: 'rotateY(180deg)',
+                          }}
+                        >
+                          <BookSheetFace
+                            {...getPageProps(leafBackNum)}
+                            side={flippingToLeft ? 'left' : 'right'}
+                          />
+                          {/* Brightening sheen as page flattens onto desk */}
+                          <motion.div
+                            aria-hidden="true"
+                            initial={{ opacity: 0.42 }}
+                            animate={{ opacity: [0.42, 0.16, 0] }}
+                            transition={{
+                              duration: SPREAD_FLIP_DURATION,
+                              ease: PAGE_FLIP_EASE,
+                            }}
+                            className={`pointer-events-none absolute inset-0 ${
+                              flippingToLeft
+                                ? 'bg-gradient-to-l from-black/30 via-white/12 to-black/15'
+                                : 'bg-gradient-to-r from-black/30 via-white/12 to-black/15'
+                            }`}
+                          />
+                        </div>
+                      </motion.div>
+
+                      {/* Center binding seam line */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-black/22 z-[5]"
+                      />
+                    </div>
                   );
-                })}
-              </motion.div>
-            </AnimatePresence>
-          </div>
+                })()
+              ) : turnAnim?.mode === 'single' ? (
+                /* CASE 2: Mobile Single-Page Realistic Peel / Swing-Back */
+                (() => {
+                  const hingeLeft = turnAnim.visualFlipDir === 'to-left';
+                  // Going forward peels the old page away; going backward swings the incoming page back into place
+                  const peelOut = turnAnim.isForward;
+                  const basePageNum = peelOut
+                    ? turnAnim.toPages[0]
+                    : turnAnim.fromPages[0];
+                  const leafPageNum = peelOut
+                    ? turnAnim.fromPages[0]
+                    : turnAnim.toPages[0];
+
+                  const openAngle =
+                    peelOut
+                      ? hingeLeft
+                        ? -108
+                        : 108
+                      : isRtl
+                        ? 108
+                        : -108;
+
+                  const leafOrigin = peelOut
+                    ? hingeLeft
+                      ? 'left center'
+                      : 'right center'
+                    : isRtl
+                      ? 'right center'
+                      : 'left center';
+
+                  return (
+                    <div
+                      key={`single-anim-${turnAnim.id}`}
+                      className="relative rounded-[4px] shadow-[0_24px_56px_rgba(0,0,0,0.56),0_4px_10px_rgba(0,0,0,0.3)] bg-[#ECEAE4]"
+                      style={{
+                        aspectRatio: `${singlePageAspect}`,
+                        height: `min(calc(100dvh - 150px), calc(92vw / ${singlePageAspect}))`,
+                        maxWidth: '92vw',
+                        transformStyle: 'preserve-3d',
+                      }}
+                    >
+                      {/* Stationary underlying page */}
+                      <div className="relative w-full h-full overflow-hidden rounded-[4px]">
+                        <BookSheetFace {...getPageProps(basePageNum)} side="single" />
+                        <motion.div
+                          aria-hidden="true"
+                          initial={{ opacity: peelOut ? 0.36 : 0 }}
+                          animate={{ opacity: peelOut ? 0 : 0.32 }}
+                          transition={{
+                            duration: SINGLE_FLIP_DURATION,
+                            ease: PAGE_FLIP_EASE,
+                          }}
+                          className={`pointer-events-none absolute inset-0 ${
+                            isRtl
+                              ? 'bg-gradient-to-l from-black/45 via-black/15 to-transparent'
+                              : 'bg-gradient-to-r from-black/45 via-black/15 to-transparent'
+                          }`}
+                        />
+                      </div>
+
+                      {/* Turning leaf swinging around the binding edge */}
+                      <motion.div
+                        initial={{ rotateY: peelOut ? 0 : openAngle, opacity: peelOut ? 1 : 0.92 }}
+                        animate={{
+                          rotateY: peelOut ? openAngle : 0,
+                          opacity: peelOut ? [1, 1, 0] : [0.92, 1, 1],
+                        }}
+                        transition={{
+                          duration: SINGLE_FLIP_DURATION,
+                          ease: PAGE_FLIP_EASE,
+                          opacity: {
+                            duration: SINGLE_FLIP_DURATION,
+                            times: [0, 0.72, 1],
+                          },
+                        }}
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          transformOrigin: leafOrigin,
+                          backfaceVisibility: 'hidden',
+                          WebkitBackfaceVisibility: 'hidden',
+                          zIndex: 10,
+                          willChange: 'transform, opacity',
+                        }}
+                        className="rounded-[4px] overflow-hidden shadow-[0_14px_38px_rgba(0,0,0,0.42)]"
+                      >
+                        <BookSheetFace {...getPageProps(leafPageNum)} side="single" />
+                        <motion.div
+                          aria-hidden="true"
+                          initial={{ opacity: peelOut ? 0 : 0.36 }}
+                          animate={{ opacity: peelOut ? 0.42 : 0 }}
+                          transition={{
+                            duration: SINGLE_FLIP_DURATION,
+                            ease: PAGE_FLIP_EASE,
+                          }}
+                          className={`pointer-events-none absolute inset-0 ${
+                            leafOrigin === 'left center'
+                              ? 'bg-gradient-to-r from-black/30 via-transparent to-black/25'
+                              : 'bg-gradient-to-l from-black/30 via-transparent to-black/25'
+                          }`}
+                        />
+                      </motion.div>
+                    </div>
+                  );
+                })()
+              ) : turnAnim?.mode === 'cover-bridge' ? (
+                /* CASE 3: Front Cover <-> Spread Opening / Closing Transition */
+                <motion.div
+                  key={`bridge-anim-${turnAnim.id}`}
+                  initial={{
+                    rotateY: turnAnim.visualFlipDir === 'to-left' ? 28 : -28,
+                    scale: 0.95,
+                    opacity: 0.4,
+                  }}
+                  animate={{ rotateY: 0, scale: 1, opacity: 1 }}
+                  transition={{
+                    duration: COVER_BRIDGE_DURATION,
+                    ease: PAGE_FLIP_EASE,
+                  }}
+                  style={{
+                    aspectRatio: `${
+                      displayPagesInVisualOrder.length === 2
+                        ? spreadAspect
+                        : singlePageAspect
+                    }`,
+                    height:
+                      displayPagesInVisualOrder.length === 2
+                        ? `min(calc(100dvh - 160px), calc(90vw / ${spreadAspect}))`
+                        : `min(calc(100dvh - 150px), calc(92vw / ${singlePageAspect}))`,
+                    maxWidth:
+                      displayPagesInVisualOrder.length === 2 ? '90vw' : '92vw',
+                    transformOrigin:
+                      turnAnim.visualFlipDir === 'to-left'
+                        ? 'left center'
+                        : 'right center',
+                  }}
+                  className={`relative rounded-[4px] shadow-[0_28px_70px_rgba(0,0,0,0.62),0_4px_12px_rgba(0,0,0,0.35)] bg-[#ECEAE4] ${
+                    displayPagesInVisualOrder.length === 2
+                      ? 'grid grid-cols-2'
+                      : 'block'
+                  }`}
+                >
+                  {displayPagesInVisualOrder.map((pageNum, idx) => {
+                    const isTwo = displayPagesInVisualOrder.length === 2;
+                    return (
+                      <div
+                        key={pageNum}
+                        className={`relative w-full h-full overflow-hidden ${
+                          isTwo
+                            ? idx === 0
+                              ? 'rounded-l-[4px]'
+                              : 'rounded-r-[4px]'
+                            : 'rounded-[4px]'
+                        }`}
+                      >
+                        <BookSheetFace
+                          {...getPageProps(pageNum)}
+                          side={isTwo ? (idx === 0 ? 'left' : 'right') : 'single'}
+                        />
+                      </div>
+                    );
+                  })}
+                  {displayPagesInVisualOrder.length === 2 && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-black/22"
+                    />
+                  )}
+                </motion.div>
+              ) : (
+                /* RESTING BOOK STATE: Sharp static pages with spine, paper edges & intuitive click-to-turn */
+                <div
+                  className={`relative rounded-[4px] shadow-[0_28px_70px_rgba(0,0,0,0.62),0_4px_12px_rgba(0,0,0,0.35)] bg-[#ECEAE4] ${
+                    displayPagesInVisualOrder.length === 2
+                      ? 'grid grid-cols-2'
+                      : 'block'
+                  }`}
+                  style={{
+                    aspectRatio: `${
+                      displayPagesInVisualOrder.length === 2
+                        ? spreadAspect
+                        : singlePageAspect
+                    }`,
+                    height:
+                      displayPagesInVisualOrder.length === 2
+                        ? `min(calc(100dvh - 160px), calc(90vw / ${spreadAspect}))`
+                        : `min(calc(100dvh - 150px), calc(92vw / ${singlePageAspect}))`,
+                    maxWidth:
+                      displayPagesInVisualOrder.length === 2 ? '90vw' : '92vw',
+                  }}
+                >
+                  {/* Stacked paper edge thickness */}
+                  {displayPagesInVisualOrder.length === 2 ? (
+                    <>
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none hidden sm:block absolute -left-[4px] inset-y-[3px] w-[4px] rounded-l-[2px] bg-[linear-gradient(to_right,#CFCBC2,#EAE6DD,#CFCBC2)] opacity-90"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none hidden sm:block absolute -right-[4px] inset-y-[3px] w-[4px] rounded-r-[2px] bg-[linear-gradient(to_left,#CFCBC2,#EAE6DD,#CFCBC2)] opacity-90"
+                      />
+                    </>
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-y-[3px] w-[4px] opacity-85 ${
+                        isRtl
+                          ? '-left-[4px] rounded-l-[2px] bg-[linear-gradient(to_right,#CFCBC2,#EAE6DD,#CFCBC2)]'
+                          : '-right-[4px] rounded-r-[2px] bg-[linear-gradient(to_left,#CFCBC2,#EAE6DD,#CFCBC2)]'
+                      }`}
+                    />
+                  )}
+
+                  {displayPagesInVisualOrder.map((pageNum, idx) => {
+                    const isTwo = displayPagesInVisualOrder.length === 2;
+                    return (
+                      <div
+                        key={pageNum}
+                        className={`relative w-full h-full overflow-hidden ${
+                          isTwo
+                            ? idx === 0
+                              ? 'rounded-l-[4px]'
+                              : 'rounded-r-[4px]'
+                            : 'rounded-[4px]'
+                        }`}
+                      >
+                        <BookSheetFace
+                          {...getPageProps(pageNum)}
+                          side={isTwo ? (idx === 0 ? 'left' : 'right') : 'single'}
+                        />
+                      </div>
+                    );
+                  })}
+
+                  {/* Center binding seam line on spread */}
+                  {displayPagesInVisualOrder.length === 2 && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-black/22"
+                    />
+                  )}
+
+                  {/* Click / tap outer halves of the book directly to flip pages */}
+                  {!leftBtnDisabled && (
+                    <button
+                      type="button"
+                      onClick={handleLeftBtn}
+                      aria-label={leftBtnLabel}
+                      className="absolute inset-y-0 left-0 w-[30%] cursor-pointer z-10 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#93C5FD]"
+                    />
+                  )}
+                  {!rightBtnDisabled && (
+                    <button
+                      type="button"
+                      onClick={handleRightBtn}
+                      aria-label={rightBtnLabel}
+                      className="absolute inset-y-0 right-0 w-[30%] cursor-pointer z-10 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#93C5FD]"
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Collapsible Page Jump Grid Overlay */}
           <AnimatePresence>
