@@ -110,12 +110,12 @@ export function ContactView({
   }, [formId]);
 
   return (
-    <main className="max-w-[820px] mx-auto px-4 sm:px-6 pt-8 pb-24">
-      <div className="pb-5 border-b border-stone-200/80 dark:border-stone-800/80">
+    <main className="max-w-[820px] mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-16 sm:pb-24">
+      <div className="pb-4 sm:pb-5 border-b border-stone-200/80 dark:border-stone-800/80">
         <button
           type="button"
           onClick={onBackHome}
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 min-h-[40px] sm:min-h-0 text-xs sm:text-sm font-medium text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB] transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>記事一覧へ戻る</span>
@@ -140,7 +140,7 @@ export function ContactView({
           />
         </div>
 
-        <div className="rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#181816] p-4 sm:p-8 shadow-xs">
+        <div className="rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#181816] p-3.5 sm:p-8 shadow-xs">
           {!embedReady && !embedTimedOut && (
             <p className="py-8 text-center text-xs text-stone-500 dark:text-stone-400">
               お問い合わせフォームを読み込んでいます...
@@ -167,7 +167,7 @@ export function ContactView({
                 href={directUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold rounded-lg bg-[#1E40AF] text-white hover:bg-[#1E3A8A] transition-colors"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-0 px-5 py-2.5 text-xs sm:text-sm font-semibold rounded-lg bg-[#1E40AF] text-white hover:bg-[#1E3A8A] transition-colors"
               >
                 <span>お問い合わせフォームを開く</span>
                 <ExternalLink className="w-4 h-4" />
@@ -175,16 +175,16 @@ export function ContactView({
             </div>
           )}
 
-          <div className="mt-6 pt-4 border-t border-stone-200/70 dark:border-stone-800/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-500 dark:text-stone-400">
+          <div className="mt-6 pt-4 border-t border-stone-200/70 dark:border-stone-800/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left text-xs text-stone-500 dark:text-stone-400">
             <span>フォームが表示されにくい場合は別ページからも送信できます。</span>
             <a
               href={directUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-[#1E40AF] dark:text-[#93C5FD] hover:underline whitespace-nowrap"
+              className="inline-flex items-center gap-1 font-medium text-[#1E40AF] dark:text-[#93C5FD] hover:underline sm:whitespace-nowrap"
             >
               <span>お問い合わせフォームを別タブで開く</span>
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
             </a>
           </div>
         </div>

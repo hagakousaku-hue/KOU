@@ -8,7 +8,6 @@ import {
 import type {
   Article,
   ArticleCategory,
-  FaqBackgroundTone,
   FaqItem,
   YouTubeVideoItem,
 } from '../types/blog';
@@ -33,10 +32,6 @@ interface StorefrontViewProps {
   youtubeVideos?: YouTubeVideoItem[];
   youtubeSliderIntervalSec?: number;
   faqItems?: FaqItem[];
-  faqBackgroundImage?: string;
-  faqBackgroundTone?: FaqBackgroundTone;
-  faqBackgroundOverlay?: number;
-  faqBackgroundParallax?: boolean;
   socialYoutube?: string;
   likeCounts?: Record<string, number>;
   likedIds?: string[];
@@ -57,10 +52,6 @@ export function StorefrontView({
   youtubeVideos = [],
   youtubeSliderIntervalSec = 5,
   faqItems,
-  faqBackgroundImage,
-  faqBackgroundTone,
-  faqBackgroundOverlay,
-  faqBackgroundParallax,
   socialYoutube = '',
   likeCounts = {},
   likedIds = [],
@@ -225,9 +216,9 @@ export function StorefrontView({
   // Reader Search View (triggered from Header search button)
   if (isSearchOpen) {
     return (
-      <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-10 pb-20">
-        <div className="max-w-xl mx-auto mb-10">
-          <div className="flex flex-col items-center justify-center mb-6">
+      <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-7 sm:pt-10 pb-14 sm:pb-20">
+        <div className="max-w-xl mx-auto mb-8 sm:mb-10">
+          <div className="flex flex-col items-center justify-center mb-5 sm:mb-6">
             <SiteLogoImage
               src={logoSrc}
               alt={siteName}
@@ -323,8 +314,8 @@ export function StorefrontView({
   // Category-filtered view when user selects a category in top navigation
   if (activeCategory !== 'すべて') {
     return (
-      <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-12 pb-20">
-        <div className="text-center mb-10">
+      <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-14 sm:pb-20">
+        <div className="text-center mb-7 sm:mb-10">
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#222222] dark:text-[#F2F0EB]">
             {activeCategory}
           </h1>
@@ -404,13 +395,12 @@ export function StorefrontView({
     );
   }
 
-  // Home View: Exact 25wall.com "New | Popular" layout + full-bleed parallax Q&A
+  // Home View: Exact 25wall.com "New | Popular" layout + clean Q&A
   return (
-    <main className="pt-12">
-      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 pb-20">
+    <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-14 sm:pb-20">
       {leadArticle ? (
         <section aria-label="新着・人気記事">
-          <div className="text-center mb-10">
+          <div className="text-center mb-7 sm:mb-10">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#222222] dark:text-[#F2F0EB]">
               New <span className="font-normal text-stone-400 mx-1">|</span> Popular
             </h1>
@@ -549,17 +539,17 @@ export function StorefrontView({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.99 }}
                   transition={{ duration: 0.19, ease: [0.16, 1, 0.3, 1] }}
-                  className="space-y-5"
+                  className="space-y-4 sm:space-y-5"
                 >
                   {activeRightList.map((article) => (
                     <EditorialPointerCard
                       key={article.id}
-                      className="flex items-start gap-4 group"
+                      className="flex items-start gap-3 sm:gap-4 group"
                     >
                       <button
                         type="button"
                         onClick={() => onOpenArticle(article.id)}
-                        className="relative block w-40 sm:w-48 aspect-video shrink-0 overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800/60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
+                        className="relative block w-32 sm:w-48 aspect-video shrink-0 overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800/60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
                       >
                         <EditorialParallaxFrame>
                           <CoverImage
@@ -568,14 +558,14 @@ export function StorefrontView({
                             category={article.category}
                           />
                         </EditorialParallaxFrame>
-                        <span className="absolute top-0 left-0 inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium tracking-wide bg-[#161614]/50 text-[#F8F7F4] dark:bg-[#111110]/55 dark:text-[#F2F0EB] backdrop-blur-sm">
+                        <span className="absolute top-0 left-0 inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-medium tracking-wide bg-[#161614]/50 text-[#F8F7F4] dark:bg-[#111110]/55 dark:text-[#F2F0EB] backdrop-blur-sm">
                           <Folder className="w-2.5 h-2.5 shrink-0" />
                           <span>{article.category}</span>
                         </span>
                       </button>
 
                       <div className="min-w-0 flex-1 pt-0.5">
-                        <div className="flex items-center gap-2 text-[11px] text-stone-500 dark:text-stone-400 mb-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-stone-500 dark:text-stone-400 mb-1">
                           <span className="inline-flex items-center gap-1 font-mono-tabular text-stone-400 dark:text-stone-500">
                             <Clock className="w-3 h-3" />
                             <span>{article.publishedAt}</span>
@@ -618,9 +608,9 @@ export function StorefrontView({
 
       <section
         aria-label="YouTube動画"
-        className="mt-16 pt-14 border-t border-stone-200/70 dark:border-stone-800/70"
+        className="mt-12 pt-10 sm:mt-16 sm:pt-14 border-t border-stone-200/70 dark:border-stone-800/70"
       >
-        <div className="relative text-center mb-10">
+        <div className="relative text-center mb-7 sm:mb-10">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#222222] dark:text-[#F2F0EB]">
             YouTube
           </h2>
@@ -741,18 +731,18 @@ export function StorefrontView({
             </div>
 
             {/* Slider Controls & Indicators */}
-            <div className="mt-5 flex items-center justify-between gap-4">
+            <div className="mt-4 sm:mt-5 flex items-center justify-between gap-2 sm:gap-4">
               <button
                 type="button"
                 onClick={() => goToYoutubeSlide(safeYtIndex - 1, -1)}
                 aria-label="前のYouTube動画"
-                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] text-stone-700 dark:text-stone-300 hover:border-[#1E40AF] hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors whitespace-nowrap shrink-0 cursor-pointer md:invisible"
+                className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-0 px-3.5 sm:px-3 py-2 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] text-stone-700 dark:text-stone-300 hover:border-[#1E40AF] hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors whitespace-nowrap shrink-0 cursor-pointer md:invisible"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
                 <span>前へ</span>
               </button>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2 sm:gap-2.5">
                 <div
                   role="tablist"
                   aria-label="YouTube動画スライド"
@@ -788,7 +778,7 @@ export function StorefrontView({
                 type="button"
                 onClick={() => goToYoutubeSlide(safeYtIndex + 1, 1)}
                 aria-label="次のYouTube動画"
-                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] text-stone-700 dark:text-stone-300 hover:border-[#1E40AF] hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors whitespace-nowrap shrink-0 cursor-pointer md:invisible"
+                className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-0 px-3.5 sm:px-3 py-2 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] text-stone-700 dark:text-stone-300 hover:border-[#1E40AF] hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors whitespace-nowrap shrink-0 cursor-pointer md:invisible"
               >
                 <span>次へ</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -820,16 +810,8 @@ export function StorefrontView({
           </div>
         )}
       </section>
-      </div>
 
-      <HomeFaqAccordion
-        items={faqItems}
-        backgroundImage={faqBackgroundImage}
-        backgroundTone={faqBackgroundTone}
-        backgroundOverlay={faqBackgroundOverlay}
-        backgroundParallax={faqBackgroundParallax}
-        onOpenContact={onOpenContact}
-      />
+      <HomeFaqAccordion items={faqItems} onOpenContact={onOpenContact} />
     </main>
   );
 }

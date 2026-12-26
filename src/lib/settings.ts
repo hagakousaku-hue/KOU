@@ -2,7 +2,6 @@ import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   DEFAULT_SITE_SETTINGS,
   SITE_SETTINGS_LIMITS,
-  type FaqBackgroundTone,
   type FaqItem,
   type SiteSettings,
   type YouTubeVideoItem,
@@ -129,22 +128,6 @@ function sanitizeFaqItems(raw: unknown): FaqItem[] {
   return cleaned;
 }
 
-function sanitizeFaqTone(raw: unknown): FaqBackgroundTone {
-  return raw === 'light' ? 'light' : 'dark';
-}
-
-function sanitizeFaqOverlay(raw: unknown): number {
-  const num = typeof raw === 'number' ? raw : Number(raw);
-  if (!Number.isFinite(num)) {
-    return DEFAULT_SITE_SETTINGS.faqBackgroundOverlay;
-  }
-  const snapped = Math.round(num / 10) * 10;
-  return Math.min(
-    SITE_SETTINGS_LIMITS.faqBackgroundOverlayMax,
-    Math.max(SITE_SETTINGS_LIMITS.faqBackgroundOverlayMin, snapped),
-  );
-}
-
 export function sanitizeSiteSettings(input: SiteSettings): SiteSettings {
   return {
     siteName: clamp(
@@ -199,12 +182,6 @@ export function sanitizeSiteSettings(input: SiteSettings): SiteSettings {
       input.youtubeSliderIntervalSec,
     ),
     faqItems: sanitizeFaqItems(input.faqItems),
-    faqBackgroundImage: (input.faqBackgroundImage ?? '')
-      .trim()
-      .slice(0, SITE_SETTINGS_LIMITS.faqBackgroundImageMax),
-    faqBackgroundTone: sanitizeFaqTone(input.faqBackgroundTone),
-    faqBackgroundOverlay: sanitizeFaqOverlay(input.faqBackgroundOverlay),
-    faqBackgroundParallax: Boolean(input.faqBackgroundParallax),
     sitePaused: Boolean(input.sitePaused),
   };
 }
@@ -278,22 +255,6 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
       faqItems: Array.isArray(data.faqItems)
         ? sanitizeFaqItems(data.faqItems)
         : DEFAULT_SITE_SETTINGS.faqItems,
-      faqBackgroundImage:
-        typeof data.faqBackgroundImage === 'string'
-          ? data.faqBackgroundImage
-          : DEFAULT_SITE_SETTINGS.faqBackgroundImage,
-      faqBackgroundTone:
-        data.faqBackgroundTone === 'light' || data.faqBackgroundTone === 'dark'
-          ? data.faqBackgroundTone
-          : DEFAULT_SITE_SETTINGS.faqBackgroundTone,
-      faqBackgroundOverlay:
-        typeof data.faqBackgroundOverlay === 'number'
-          ? sanitizeFaqOverlay(data.faqBackgroundOverlay)
-          : DEFAULT_SITE_SETTINGS.faqBackgroundOverlay,
-      faqBackgroundParallax:
-        typeof data.faqBackgroundParallax === 'boolean'
-          ? data.faqBackgroundParallax
-          : DEFAULT_SITE_SETTINGS.faqBackgroundParallax,
       sitePaused:
         typeof data.sitePaused === 'boolean'
           ? data.sitePaused

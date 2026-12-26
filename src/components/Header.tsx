@@ -109,7 +109,7 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-30 border-b border-stone-200/70 dark:border-stone-800/80 bg-white/95 dark:bg-[#141413]/95 backdrop-blur-md shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
-      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-8">
+      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-3 sm:gap-8">
         {/* Zone 1: Brand logo image */}
         <motion.button
           type="button"
@@ -123,7 +123,7 @@ export function Header({
           <SiteLogoImage
             src={logoSrc}
             alt={siteName || 'KOU Gadget'}
-            className="h-10 w-auto max-w-[180px] object-contain dark:brightness-125"
+            className="h-8 md:h-10 w-auto max-w-[144px] md:max-w-[180px] object-contain dark:brightness-125"
           />
         </motion.button>
 
@@ -171,38 +171,40 @@ export function Header({
         </nav>
 
         {/* Zone 3: Reader actions (Contact + Search + Notification Bell) */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <motion.button
             type="button"
             onClick={onOpenContact}
+            aria-label="お問い合わせ"
             aria-current={route.view === 'contact' ? 'page' : undefined}
             whileHover={{ y: -1 }}
             whileTap={{ scale: 0.97 }}
             transition={{ duration: 0.14 }}
-            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF] ${
+            className={`inline-flex items-center justify-center gap-1.5 w-10 h-10 sm:w-auto sm:h-auto sm:px-3.5 sm:py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF] ${
               route.view === 'contact'
                 ? 'border-[#1E40AF] bg-[#1E40AF] text-white dark:border-[#93C5FD] dark:bg-[#93C5FD] dark:text-[#111110]'
                 : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-[#1E40AF] hover:text-[#1E40AF] dark:hover:text-[#93C5FD]'
             }`}
           >
-            <Mail className="w-3.5 h-3.5" />
+            <Mail className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
             <span className="hidden sm:inline">お問い合わせ</span>
           </motion.button>
 
           <motion.button
             type="button"
             onClick={onToggleSearch}
+            aria-label="検索"
             aria-expanded={isSearchOpen}
             whileHover={{ y: -1 }}
             whileTap={{ scale: 0.97 }}
             transition={{ duration: 0.14 }}
-            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF] ${
+            className={`inline-flex items-center justify-center gap-1.5 w-10 h-10 sm:w-auto sm:h-auto sm:px-3.5 sm:py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF] ${
               isSearchOpen
                 ? 'border-[#222222] bg-[#222222] text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900'
                 : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-stone-400 dark:hover:border-stone-500'
             }`}
           >
-            <Search className="w-3.5 h-3.5" />
+            <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
             <span className="hidden sm:inline">検索</span>
           </motion.button>
 
@@ -221,7 +223,7 @@ export function Header({
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.96 }}
               transition={{ duration: 0.14 }}
-              className={`relative inline-flex items-center justify-center w-9 h-9 rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF] ${
+              className={`relative inline-flex items-center justify-center w-10 h-10 sm:w-9 sm:h-9 rounded-lg transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF] ${
                 isNotifOpen
                   ? 'bg-stone-100 text-[#161614] dark:bg-stone-800 dark:text-[#F2F0EB]'
                   : 'text-[#161614] dark:text-[#F2F0EB] hover:bg-stone-100/70 dark:hover:bg-stone-800/70'
@@ -231,7 +233,7 @@ export function Header({
               {unreadNotificationCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold font-mono-tabular leading-none flex items-center justify-center ring-2 ring-white dark:ring-[#141413]"
+                  className="absolute -top-0.5 -right-0.5 sm:-top-1.5 sm:-right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold font-mono-tabular leading-none flex items-center justify-center ring-2 ring-white dark:ring-[#141413]"
                 >
                   {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
                 </span>
@@ -247,7 +249,7 @@ export function Header({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 6, scale: 0.98 }}
                   transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                  className="absolute right-0 mt-2.5 w-[310px] sm:w-[360px] rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181816] shadow-xl overflow-hidden z-50"
+                  className="absolute right-0 mt-2.5 w-[min(calc(100vw-2rem),360px)] sm:w-[360px] rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181816] shadow-xl overflow-hidden z-50"
                 >
                   <div className="px-4 py-3 border-b border-stone-200/80 dark:border-stone-800/80 flex items-center justify-between gap-2 bg-stone-50/70 dark:bg-stone-900/50">
                     <div className="flex items-center gap-2">
@@ -342,6 +344,41 @@ export function Header({
           </div>
         </div>
       </div>
+
+      {/* Mobile-only scrollable category navigation strip */}
+      <nav
+        aria-label="モバイルカテゴリーナビゲーション"
+        className="md:hidden border-t border-stone-200/60 dark:border-stone-800/60"
+      >
+        <div className="h-10 px-4 overflow-x-auto no-scrollbar flex items-center">
+          <div className="flex items-center gap-5 h-full mx-auto">
+            {NAV_ITEMS.map((item) => {
+              const isActive =
+                isStorefrontLike && activeCategory === item.value && !isSearchOpen;
+              return (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => onSelectCategory(item.value)}
+                  className={`relative h-full inline-flex items-center text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#1E40AF] ${
+                    isActive
+                      ? 'text-[#161614] dark:text-[#F2F0EB] font-semibold'
+                      : 'text-stone-500 dark:text-stone-400'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#1E40AF] dark:bg-[#93C5FD]"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </nav>
     </header>
   );
 }

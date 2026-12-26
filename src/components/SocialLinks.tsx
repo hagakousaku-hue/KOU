@@ -3,9 +3,10 @@ import type { SiteSettings } from '../types/blog';
 interface SocialLinksProps {
   settings: SiteSettings;
   compact?: boolean;
+  className?: string;
 }
 
-export function SocialLinks({ settings, compact = false }: SocialLinksProps) {
+export function SocialLinks({ settings, compact = false, className = '' }: SocialLinksProps) {
   const links = [
     {
       id: 'x',
@@ -61,7 +62,7 @@ export function SocialLinks({ settings, compact = false }: SocialLinksProps) {
   if (links.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-4">
+    <div className={`flex flex-wrap items-center gap-4 ${className}`.trim()}>
       {links.map((item) => (
         <a
           key={item.id}

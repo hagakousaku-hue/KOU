@@ -154,6 +154,7 @@ service cloud.firestore {
         'contactSiteUrl', 'contactFormUrl', 'youtubeVideos',
         'youtubeSliderIntervalSec', 'faqItems',
         'faqBackgroundImage', 'faqBackgroundTone', 'faqBackgroundOverlay', 'faqBackgroundParallax',
+        'faqBackgroundPosX', 'faqBackgroundPosY', 'faqBackgroundZoom', 'faqBackgroundBlur', 'faqBackgroundParallaxStrength',
         'sitePaused',
         'updatedAt'
       ]) &&
@@ -188,6 +189,31 @@ service cloud.firestore {
         data.faqBackgroundOverlay <= 90
       )) &&
       (!('faqBackgroundParallax' in data) || data.faqBackgroundParallax is bool) &&
+      (!('faqBackgroundPosX' in data) || (
+        data.faqBackgroundPosX is int &&
+        data.faqBackgroundPosX >= 0 &&
+        data.faqBackgroundPosX <= 100
+      )) &&
+      (!('faqBackgroundPosY' in data) || (
+        data.faqBackgroundPosY is int &&
+        data.faqBackgroundPosY >= 0 &&
+        data.faqBackgroundPosY <= 100
+      )) &&
+      (!('faqBackgroundZoom' in data) || (
+        data.faqBackgroundZoom is int &&
+        data.faqBackgroundZoom >= 100 &&
+        data.faqBackgroundZoom <= 200
+      )) &&
+      (!('faqBackgroundBlur' in data) || (
+        data.faqBackgroundBlur is int &&
+        data.faqBackgroundBlur >= 0 &&
+        data.faqBackgroundBlur <= 16
+      )) &&
+      (!('faqBackgroundParallaxStrength' in data) || (
+        data.faqBackgroundParallaxStrength is int &&
+        data.faqBackgroundParallaxStrength >= 0 &&
+        data.faqBackgroundParallaxStrength <= 140
+      )) &&
       (!('sitePaused' in data) || data.sitePaused is bool) &&
       data.updatedAt is timestamp;
     }
@@ -386,6 +412,7 @@ service cloud.firestore {
           'contactSiteUrl', 'contactFormUrl', 'youtubeVideos',
           'youtubeSliderIntervalSec', 'faqItems',
           'faqBackgroundImage', 'faqBackgroundTone', 'faqBackgroundOverlay', 'faqBackgroundParallax',
+          'faqBackgroundPosX', 'faqBackgroundPosY', 'faqBackgroundZoom', 'faqBackgroundBlur', 'faqBackgroundParallaxStrength',
           'sitePaused',
           'updatedAt'
         ]);

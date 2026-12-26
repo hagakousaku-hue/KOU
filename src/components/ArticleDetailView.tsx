@@ -91,7 +91,7 @@ export function ArticleDetailView({
       {showScrollProgress && (
         <div
           aria-hidden="true"
-          className="fixed top-16 left-0 right-0 h-[2px] bg-transparent z-20 pointer-events-none"
+          className="fixed top-[96px] md:top-16 left-0 right-0 h-[2px] bg-transparent z-20 pointer-events-none"
         >
           <div
             className="h-full bg-[#1E40AF] dark:bg-[#93C5FD] origin-left transition-transform duration-75"
@@ -100,13 +100,13 @@ export function ArticleDetailView({
         </div>
       )}
 
-      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-6 pb-24">
+      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-5 sm:pt-6 pb-16 sm:pb-24">
         {/* Top Action Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-stone-200/80 dark:border-stone-800/80">
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-5 border-b border-stone-200/80 dark:border-stone-800/80">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 min-h-[40px] sm:min-h-0 text-xs sm:text-sm font-medium text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>記事一覧へ戻る</span>
@@ -159,10 +159,10 @@ export function ArticleDetailView({
         </div>
 
         {/* 2-Column Article Reader + Sticky Sidebar */}
-        <div className="pt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <article className="lg:col-span-8 rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#181816] p-6 sm:p-10">
+        <div className="pt-6 sm:pt-8 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+          <article className="lg:col-span-8 rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#181816] p-4 sm:p-10 min-w-0">
             <header>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
                 <button
                   type="button"
                   onClick={() => onSelectCategory(article.category)}
@@ -178,16 +178,16 @@ export function ArticleDetailView({
                 <span className="font-mono-tabular">約{article.readingMinutes}分で読めます</span>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl lg:text-[2.15rem] font-bold leading-[1.32] tracking-tight mt-4 text-balance text-[#161614] dark:text-[#F2F0EB]">
+              <h1 className="text-xl sm:text-3xl lg:text-[2.15rem] font-bold leading-[1.35] sm:leading-[1.32] tracking-tight mt-3 sm:mt-4 text-balance text-[#161614] dark:text-[#F2F0EB]">
                 {article.title}
               </h1>
 
-              <p className="mt-4 text-sm sm:text-base text-stone-600 dark:text-stone-300 leading-relaxed">
+              <p className="mt-3 sm:mt-4 text-sm sm:text-base text-stone-600 dark:text-stone-300 leading-relaxed">
                 {article.excerpt}
               </p>
             </header>
 
-            <figure className="my-7">
+            <figure className="my-5 sm:my-7">
               <div className="relative aspect-[16/9] rounded-xl overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800/80">
                 <CoverImage
                   src={article.coverImage}
@@ -257,7 +257,7 @@ export function ArticleDetailView({
             <MarkdownBody
               content={article.content}
               headingIdPrefix="sec"
-              headingScrollMarginClass="scroll-mt-24"
+              headingScrollMarginClass="scroll-mt-28 lg:scroll-mt-24"
               withCopyButton
             />
 
@@ -345,18 +345,21 @@ export function ArticleDetailView({
             {relatedArticles.length > 0 && (
               <section
                 aria-label="あわせて読みたい記事"
-                className="mt-12 pt-8 border-t border-stone-200/80 dark:border-stone-800/80"
+                className="mt-10 sm:mt-12 pt-6 sm:pt-8 border-t border-stone-200/80 dark:border-stone-800/80"
               >
-                <h2 className="text-lg font-bold text-[#161614] dark:text-[#F2F0EB] mb-5">
+                <h2 className="text-base sm:text-lg font-bold text-[#161614] dark:text-[#F2F0EB] mb-4 sm:mb-5">
                   あわせて読みたい記事
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
                   {relatedArticles.map((item) => (
-                    <EditorialPointerCard key={item.id} className="group">
+                    <EditorialPointerCard
+                      key={item.id}
+                      className="group flex sm:block items-start gap-3 sm:gap-0"
+                    >
                       <button
                         type="button"
                         onClick={() => onOpenArticle(item.id)}
-                        className="relative block w-full aspect-video rounded-lg overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800/80 cursor-pointer"
+                        className="relative block w-28 shrink-0 sm:w-full aspect-video rounded-lg overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800/80 cursor-pointer"
                       >
                         <EditorialParallaxFrame>
                           <CoverImage
@@ -366,18 +369,20 @@ export function ArticleDetailView({
                           />
                         </EditorialParallaxFrame>
                       </button>
-                      <p className="mt-2.5 text-[11px] font-mono-tabular text-stone-500 dark:text-stone-400">
-                        {item.category} · {item.publishedAt}
-                      </p>
-                      <h3 className="text-sm font-bold leading-snug mt-1 text-[#161614] dark:text-[#F2F0EB]">
-                        <button
-                          type="button"
-                          onClick={() => onOpenArticle(item.id)}
-                          className="text-left hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors cursor-pointer line-clamp-2"
-                        >
-                          {item.title}
-                        </button>
-                      </h3>
+                      <div className="min-w-0 flex-1 sm:mt-2.5">
+                        <p className="text-[11px] font-mono-tabular text-stone-500 dark:text-stone-400">
+                          {item.category} · {item.publishedAt}
+                        </p>
+                        <h3 className="text-sm font-bold leading-snug mt-1 text-[#161614] dark:text-[#F2F0EB]">
+                          <button
+                            type="button"
+                            onClick={() => onOpenArticle(item.id)}
+                            className="text-left hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors cursor-pointer line-clamp-2"
+                          >
+                            {item.title}
+                          </button>
+                        </h3>
+                      </div>
                     </EditorialPointerCard>
                   ))}
                 </div>

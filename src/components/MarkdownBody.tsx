@@ -260,6 +260,11 @@ export function MarkdownBody({
           img: ({ src, alt, title }) => (
             <MarkdownInlineImage src={src} alt={alt} title={title} />
           ),
+          table: ({ children }) => (
+            <div className="my-6 overflow-x-auto">
+              <table>{children}</table>
+            </div>
+          ),
           pre: ({ children }) => {
             const firstChild = Children.toArray(children)[0];
             if (isValidElement(firstChild)) {

@@ -193,8 +193,6 @@ export const DEFAULT_FAQ_ITEMS: FaqItem[] = [
   },
 ];
 
-export type FaqBackgroundTone = 'dark' | 'light';
-
 export interface SiteSettings {
   siteName: string;
   siteSubtitle: string;
@@ -215,10 +213,6 @@ export interface SiteSettings {
   youtubeVideos: YouTubeVideoItem[];
   youtubeSliderIntervalSec: number;
   faqItems: FaqItem[];
-  faqBackgroundImage: string;
-  faqBackgroundTone: FaqBackgroundTone;
-  faqBackgroundOverlay: number;
-  faqBackgroundParallax: boolean;
   sitePaused: boolean;
 }
 
@@ -244,9 +238,6 @@ export const SITE_SETTINGS_LIMITS = {
   faqItemsMaxCount: 15,
   faqQuestionMax: 160,
   faqAnswerMax: 800,
-  faqBackgroundImageMax: 1000,
-  faqBackgroundOverlayMin: 0,
-  faqBackgroundOverlayMax: 90,
 } as const;
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -270,10 +261,6 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   youtubeVideos: [],
   youtubeSliderIntervalSec: 5,
   faqItems: DEFAULT_FAQ_ITEMS,
-  faqBackgroundImage: heroMacbookCover,
-  faqBackgroundTone: 'dark',
-  faqBackgroundOverlay: 50,
-  faqBackgroundParallax: true,
   sitePaused: false,
 };
 

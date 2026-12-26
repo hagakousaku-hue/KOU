@@ -251,6 +251,26 @@
           "type": "boolean",
           "description": "Whether the home Q&A background image moves with scroll parallax."
         },
+        "faqBackgroundPosX": {
+          "type": "integer",
+          "description": "Horizontal focal position percentage (0 to 100) for the home Q&A background image."
+        },
+        "faqBackgroundPosY": {
+          "type": "integer",
+          "description": "Vertical focal position percentage (0 to 100) for the home Q&A background image."
+        },
+        "faqBackgroundZoom": {
+          "type": "integer",
+          "description": "Scale percentage (100 to 200) for the home Q&A background image."
+        },
+        "faqBackgroundBlur": {
+          "type": "integer",
+          "description": "Blur radius in pixels (0 to 16) for the home Q&A background image."
+        },
+        "faqBackgroundParallaxStrength": {
+          "type": "integer",
+          "description": "Parallax vertical travel amplitude in pixels (0 to 140) for the home Q&A background image."
+        },
         "sitePaused": {
           "type": "boolean",
           "description": "Whether the public blog is temporarily paused and displaying the maintenance screen."
