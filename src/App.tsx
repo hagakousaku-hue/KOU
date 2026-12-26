@@ -478,6 +478,11 @@ function PublicBlogShell() {
                 logoSrc={siteSettings.headerLogoImage}
                 youtubeVideos={siteSettings.youtubeVideos}
                 youtubeSliderIntervalSec={siteSettings.youtubeSliderIntervalSec}
+                faqItems={siteSettings.faqItems}
+                faqBackgroundImage={siteSettings.faqBackgroundImage}
+                faqBackgroundTone={siteSettings.faqBackgroundTone}
+                faqBackgroundOverlay={siteSettings.faqBackgroundOverlay}
+                faqBackgroundParallax={siteSettings.faqBackgroundParallax}
                 socialYoutube={siteSettings.socialYoutube}
                 likeCounts={likeCounts}
                 likedIds={likedIds}
@@ -485,6 +490,7 @@ function PublicBlogShell() {
                 onToggleLike={handleToggleLike}
                 onOpenArticle={navigateToArticle}
                 onCloseSearch={() => setIsSearchOpen(false)}
+                onOpenContact={navigateToContact}
               />
             )}
 

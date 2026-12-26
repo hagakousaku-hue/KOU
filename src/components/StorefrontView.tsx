@@ -5,9 +5,16 @@ import {
   extractYouTubeVideoId,
   extractYouTubeVideosFromArticles,
 } from '../lib/youtube';
-import type { Article, ArticleCategory, YouTubeVideoItem } from '../types/blog';
+import type {
+  Article,
+  ArticleCategory,
+  FaqBackgroundTone,
+  FaqItem,
+  YouTubeVideoItem,
+} from '../types/blog';
 import { BrandLogoLoader } from './BrandLogoLoader';
 import { CoverImage } from './CoverImage';
+import { HomeFaqAccordion } from './HomeFaqAccordion';
 import { LikeButton } from './LikeButton';
 import {
   EditorialParallaxFrame,
@@ -25,6 +32,11 @@ interface StorefrontViewProps {
   logoSrc?: string;
   youtubeVideos?: YouTubeVideoItem[];
   youtubeSliderIntervalSec?: number;
+  faqItems?: FaqItem[];
+  faqBackgroundImage?: string;
+  faqBackgroundTone?: FaqBackgroundTone;
+  faqBackgroundOverlay?: number;
+  faqBackgroundParallax?: boolean;
   socialYoutube?: string;
   likeCounts?: Record<string, number>;
   likedIds?: string[];
@@ -32,6 +44,7 @@ interface StorefrontViewProps {
   onToggleLike?: (articleId: string) => void;
   onOpenArticle: (articleId: string) => void;
   onCloseSearch: () => void;
+  onOpenContact?: () => void;
 }
 
 export function StorefrontView({
@@ -43,6 +56,11 @@ export function StorefrontView({
   logoSrc,
   youtubeVideos = [],
   youtubeSliderIntervalSec = 5,
+  faqItems,
+  faqBackgroundImage,
+  faqBackgroundTone,
+  faqBackgroundOverlay,
+  faqBackgroundParallax,
   socialYoutube = '',
   likeCounts = {},
   likedIds = [],
@@ -50,6 +68,7 @@ export function StorefrontView({
   onToggleLike,
   onOpenArticle,
   onCloseSearch,
+  onOpenContact,
 }: StorefrontViewProps) {
   const prefersReducedMotion = useReducedMotion();
   const [heroTab, setHeroTab] = useState<'new' | 'popular'>('new');
@@ -385,9 +404,10 @@ export function StorefrontView({
     );
   }
 
-  // Home View: Exact 25wall.com "New | Popular" layout only
+  // Home View: Exact 25wall.com "New | Popular" layout + full-bleed parallax Q&A
   return (
-    <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-12 pb-20">
+    <main className="pt-12">
+      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 pb-20">
       {leadArticle ? (
         <section aria-label="新着・人気記事">
           <div className="text-center mb-10">
@@ -800,6 +820,16 @@ export function StorefrontView({
           </div>
         )}
       </section>
+      </div>
+
+      <HomeFaqAccordion
+        items={faqItems}
+        backgroundImage={faqBackgroundImage}
+        backgroundTone={faqBackgroundTone}
+        backgroundOverlay={faqBackgroundOverlay}
+        backgroundParallax={faqBackgroundParallax}
+        onOpenContact={onOpenContact}
+      />
     </main>
   );
 }

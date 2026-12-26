@@ -229,6 +229,28 @@
           "type": "integer",
           "description": "Auto-advance interval in seconds for the home YouTube slider (0 disables auto-slide, up to 60 seconds)."
         },
+        "faqItems": {
+          "type": "array",
+          "description": "Up to 15 FAQ accordion items (question, answer, hasContactLink) displayed at the bottom of the home page."
+        },
+        "faqBackgroundImage": {
+          "type": "string",
+          "description": "Optional background image path, URL, or media:// reference for the home Q&A parallax section.",
+          "maxLength": 1000
+        },
+        "faqBackgroundTone": {
+          "type": "string",
+          "enum": ["dark", "light"],
+          "description": "Overlay scrim tone for the home Q&A background."
+        },
+        "faqBackgroundOverlay": {
+          "type": "integer",
+          "description": "Overlay scrim opacity percentage (0 to 90) for the home Q&A background."
+        },
+        "faqBackgroundParallax": {
+          "type": "boolean",
+          "description": "Whether the home Q&A background image moves with scroll parallax."
+        },
         "sitePaused": {
           "type": "boolean",
           "description": "Whether the public blog is temporarily paused and displaying the maintenance screen."

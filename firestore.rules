@@ -125,6 +125,19 @@ service cloud.firestore {
       );
     }
 
+    function isValidFaqItems(items) {
+      return items is list && items.size() <= 15 && (
+        items.size() == 0 || (
+          items[0] is map &&
+          items[0].keys().hasAll(['question', 'answer', 'hasContactLink']) &&
+          items[0].keys().hasOnly(['question', 'answer', 'hasContactLink']) &&
+          items[0].question is string && items[0].question.size() >= 1 && items[0].question.size() <= 160 &&
+          items[0].answer is string && items[0].answer.size() >= 1 && items[0].answer.size() <= 800 &&
+          items[0].hasContactLink is bool
+        )
+      );
+    }
+
     function isValidSiteSettings(data) {
       return data.keys().hasAll([
         'siteName', 'siteSubtitle', 'authorName',
@@ -139,7 +152,9 @@ service cloud.firestore {
         'socialX', 'socialInstagram', 'socialTiktok', 'socialYoutube',
         'announcementText', 'announcementUrl',
         'contactSiteUrl', 'contactFormUrl', 'youtubeVideos',
-        'youtubeSliderIntervalSec', 'sitePaused',
+        'youtubeSliderIntervalSec', 'faqItems',
+        'faqBackgroundImage', 'faqBackgroundTone', 'faqBackgroundOverlay', 'faqBackgroundParallax',
+        'sitePaused',
         'updatedAt'
       ]) &&
       data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 60 &&
@@ -164,6 +179,15 @@ service cloud.firestore {
         data.youtubeSliderIntervalSec >= 0 &&
         data.youtubeSliderIntervalSec <= 60
       )) &&
+      (!('faqItems' in data) || isValidFaqItems(data.faqItems)) &&
+      (!('faqBackgroundImage' in data) || (data.faqBackgroundImage is string && data.faqBackgroundImage.size() <= 1000)) &&
+      (!('faqBackgroundTone' in data) || data.faqBackgroundTone in ['dark', 'light']) &&
+      (!('faqBackgroundOverlay' in data) || (
+        data.faqBackgroundOverlay is int &&
+        data.faqBackgroundOverlay >= 0 &&
+        data.faqBackgroundOverlay <= 90
+      )) &&
+      (!('faqBackgroundParallax' in data) || data.faqBackgroundParallax is bool) &&
       (!('sitePaused' in data) || data.sitePaused is bool) &&
       data.updatedAt is timestamp;
     }
@@ -360,7 +384,9 @@ service cloud.firestore {
           'socialX', 'socialInstagram', 'socialTiktok', 'socialYoutube',
           'announcementText', 'announcementUrl',
           'contactSiteUrl', 'contactFormUrl', 'youtubeVideos',
-          'youtubeSliderIntervalSec', 'sitePaused',
+          'youtubeSliderIntervalSec', 'faqItems',
+          'faqBackgroundImage', 'faqBackgroundTone', 'faqBackgroundOverlay', 'faqBackgroundParallax',
+          'sitePaused',
           'updatedAt'
         ]);
       allow delete: if false;

@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
+  ArrowDown,
+  ArrowUp,
   Bell,
   Bookmark,
   Check,
@@ -32,6 +34,8 @@ import {
 import {
   ARTICLE_CATEGORIES,
   CURATED_COVER_GALLERY,
+  DEFAULT_FAQ_ITEMS,
+  DEFAULT_SITE_SETTINGS,
   OWNER_EMAIL,
   SITE_SETTINGS_LIMITS,
   type Article,
@@ -49,6 +53,7 @@ import { AdminNotificationsManager } from './AdminNotificationsManager';
 import { BrandLogoLoader } from './BrandLogoLoader';
 import { CoverImage } from './CoverImage';
 import { GeminiStudioPanel } from './GeminiStudioPanel';
+import { resolveFaqScrimClass } from './HomeFaqAccordion';
 import { ProfileAvatar } from './ProfileAvatar';
 import { DEFAULT_SITE_LOGO_SRC, SiteLogoImage } from './SiteLogoImage';
 
@@ -177,6 +182,12 @@ export function AdminStudioView({
   const [uploadingHeaderLogo, setUploadingHeaderLogo] = useState(false);
   const [headerLogoUploadError, setHeaderLogoUploadError] = useState<string | null>(null);
   const headerLogoFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingProfileCover, setUploadingProfileCover] = useState(false);
+  const [profileCoverUploadError, setProfileCoverUploadError] = useState<string | null>(null);
+  const profileCoverFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingFaqBg, setUploadingFaqBg] = useState(false);
+  const [faqBgUploadError, setFaqBgUploadError] = useState<string | null>(null);
+  const faqBgFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleUploadProfileAvatar = async (file: File) => {
     if (!user?.uid) {
@@ -231,6 +242,62 @@ export function AdminStudioView({
       );
     } finally {
       setUploadingHeaderLogo(false);
+    }
+  };
+
+  const handleUploadProfileCover = async (file: File) => {
+    if (!user?.uid) {
+      setProfileCoverUploadError('画像をアップロードするには管理者ログインが必要です。');
+      return;
+    }
+    setProfileCoverUploadError(null);
+    setUploadingProfileCover(true);
+    try {
+      const uploaded = await uploadArticleMedia(
+        file,
+        `${draftSettings.authorName || 'KOU'} プロフィール背景画像`,
+        user.uid,
+      );
+      setDraftSettings((prev) => ({
+        ...prev,
+        profileCoverImage: uploaded.refUrl,
+      }));
+    } catch (err) {
+      setProfileCoverUploadError(
+        err instanceof Error
+          ? err.message
+          : '背景画像のアップロードに失敗しました。管理者にお問い合わせください。',
+      );
+    } finally {
+      setUploadingProfileCover(false);
+    }
+  };
+
+  const handleUploadFaqBackground = async (file: File) => {
+    if (!user?.uid) {
+      setFaqBgUploadError('画像をアップロードするには管理者ログインが必要です。');
+      return;
+    }
+    setFaqBgUploadError(null);
+    setUploadingFaqBg(true);
+    try {
+      const uploaded = await uploadArticleMedia(
+        file,
+        `${draftSettings.siteName || 'KOU Gadget'} Q&A背景画像`,
+        user.uid,
+      );
+      setDraftSettings((prev) => ({
+        ...prev,
+        faqBackgroundImage: uploaded.refUrl,
+      }));
+    } catch (err) {
+      setFaqBgUploadError(
+        err instanceof Error
+          ? err.message
+          : 'Q&A背景画像のアップロードに失敗しました。管理者にお問い合わせください。',
+      );
+    } finally {
+      setUploadingFaqBg(false);
     }
   };
 
@@ -1044,21 +1111,81 @@ export function AdminStudioView({
               />
             </div>
 
-            <div>
-              <span className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-2">
+            <div className="space-y-3">
+              <span className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
                 プロフィールカード背景画像
               </span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3">
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="w-44 h-24 rounded-lg overflow-hidden border border-stone-200 dark:border-stone-700 bg-stone-100 dark:bg-stone-900 relative shrink-0">
+                  <CoverImage
+                    src={draftSettings.profileCoverImage}
+                    alt="プロフィール背景プレビュー"
+                    category="その他"
+                    fit="cover"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={profileCoverFileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file) {
+                        void handleUploadProfileCover(file);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingProfileCover}
+                    onClick={() => profileCoverFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-60 transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>
+                      {uploadingProfileCover ? 'アップロード中...' : '画像をアップロード'}
+                    </span>
+                  </button>
+                  {draftSettings.profileCoverImage !==
+                    DEFAULT_SITE_SETTINGS.profileCoverImage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileCoverUploadError(null);
+                        setDraftSettings({
+                          ...draftSettings,
+                          profileCoverImage:
+                            DEFAULT_SITE_SETTINGS.profileCoverImage,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>デフォルトに戻す</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+              {profileCoverUploadError && (
+                <p className="text-xs text-red-600 dark:text-red-400">
+                  {profileCoverUploadError}
+                </p>
+              )}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {CURATED_COVER_GALLERY.map((preset) => (
                   <button
                     key={preset.id}
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      setProfileCoverUploadError(null);
                       setDraftSettings({
                         ...draftSettings,
                         profileCoverImage: preset.src,
-                      })
-                    }
+                      });
+                    }}
                     className={`aspect-video rounded-md overflow-hidden bg-stone-100 dark:bg-stone-900 border-2 cursor-pointer ${
                       draftSettings.profileCoverImage === preset.src
                         ? 'border-[#1E40AF]'
@@ -1085,7 +1212,7 @@ export function AdminStudioView({
                     ),
                   })
                 }
-                placeholder="画像パスまたはURL"
+                placeholder="画像パス・URL・media://... を指定可能"
                 className="w-full px-3 py-1.5 text-xs font-mono-tabular rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50"
               />
             </div>
@@ -1455,6 +1582,438 @@ export function AdminStudioView({
                       );
                     })}
                   </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-stone-200/80 dark:border-stone-800/80 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <span className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                    トップページ Q&amp;A（よくある質問・最大{SITE_SETTINGS_LIMITS.faqItemsMaxCount}件）
+                  </span>
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-relaxed">
+                    ホーム下部にアコーディオン形式で表示されます（質問か回答が空欄の行は保存時にスキップされます。全件削除すると非表示になります）。
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[11px] font-mono-tabular text-stone-400 dark:text-stone-500">
+                    {draftSettings.faqItems.length} / {SITE_SETTINGS_LIMITS.faqItemsMaxCount}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraftSettings({
+                        ...draftSettings,
+                        faqItems: DEFAULT_FAQ_ITEMS.map((item) => ({ ...item })),
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>初期値に戻す</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      draftSettings.faqItems.length >=
+                      SITE_SETTINGS_LIMITS.faqItemsMaxCount
+                    }
+                    onClick={() =>
+                      setDraftSettings({
+                        ...draftSettings,
+                        faqItems: [
+                          ...draftSettings.faqItems,
+                          { question: '', answer: '', hasContactLink: false },
+                        ],
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>質問を追加</span>
+                  </button>
+                </div>
+              </div>
+
+              {draftSettings.faqItems.length === 0 ? (
+                <p className="text-[11px] text-stone-400 dark:text-stone-500">
+                  現在Q&amp;Aは登録されていません（保存するとホーム画面のQ&amp;Aセクションは非表示になります）。
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {draftSettings.faqItems.map((faq, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-lg border border-stone-200/80 dark:border-stone-800/80 bg-stone-50/50 dark:bg-stone-900/40 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-[#1E40AF] dark:text-[#93C5FD] font-mono-tabular">
+                          Q{idx + 1}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => {
+                              const next = [...draftSettings.faqItems];
+                              const temp = next[idx - 1];
+                              next[idx - 1] = next[idx];
+                              next[idx] = temp;
+                              setDraftSettings({
+                                ...draftSettings,
+                                faqItems: next,
+                              });
+                            }}
+                            aria-label={`Q${idx + 1}を上に移動`}
+                            className="p-1 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 disabled:opacity-30 cursor-pointer"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === draftSettings.faqItems.length - 1}
+                            onClick={() => {
+                              const next = [...draftSettings.faqItems];
+                              const temp = next[idx + 1];
+                              next[idx + 1] = next[idx];
+                              next[idx] = temp;
+                              setDraftSettings({
+                                ...draftSettings,
+                                faqItems: next,
+                              });
+                            }}
+                            aria-label={`Q${idx + 1}を下に移動`}
+                            className="p-1 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 disabled:opacity-30 cursor-pointer"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDraftSettings({
+                                ...draftSettings,
+                                faqItems: draftSettings.faqItems.filter(
+                                  (_, i) => i !== idx,
+                                ),
+                              })
+                            }
+                            aria-label={`Q${idx + 1}を削除`}
+                            className="p-1 text-stone-400 hover:text-red-600 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <input
+                        type="text"
+                        value={faq.question}
+                        onChange={(e) => {
+                          const next = draftSettings.faqItems.map((item, i) =>
+                            i === idx
+                              ? {
+                                  ...item,
+                                  question: e.target.value.slice(
+                                    0,
+                                    SITE_SETTINGS_LIMITS.faqQuestionMax,
+                                  ),
+                                }
+                              : item,
+                          );
+                          setDraftSettings({
+                            ...draftSettings,
+                            faqItems: next,
+                          });
+                        }}
+                        placeholder="質問文を入力（例：このブログではどのような記事を扱っていますか？）"
+                        className="w-full px-3 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900"
+                      />
+
+                      <textarea
+                        rows={2}
+                        value={faq.answer}
+                        onChange={(e) => {
+                          const next = draftSettings.faqItems.map((item, i) =>
+                            i === idx
+                              ? {
+                                  ...item,
+                                  answer: e.target.value.slice(
+                                    0,
+                                    SITE_SETTINGS_LIMITS.faqAnswerMax,
+                                  ),
+                                }
+                              : item,
+                          );
+                          setDraftSettings({
+                            ...draftSettings,
+                            faqItems: next,
+                          });
+                        }}
+                        placeholder="回答文を入力..."
+                        className="w-full px-3 py-1.5 text-xs leading-relaxed rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 resize-y"
+                      />
+
+                      <label className="inline-flex items-center gap-2 text-[11px] text-stone-600 dark:text-stone-400 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={faq.hasContactLink}
+                          onChange={(e) => {
+                            const next = draftSettings.faqItems.map((item, i) =>
+                              i === idx
+                                ? { ...item, hasContactLink: e.target.checked }
+                                : item,
+                            );
+                            setDraftSettings({
+                              ...draftSettings,
+                              faqItems: next,
+                            });
+                          }}
+                          className="rounded border-stone-300 dark:border-stone-600 accent-[#1E40AF]"
+                        />
+                        <span>回答の下に「お問い合わせページへ」リンクを表示</span>
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Q&A Background & Parallax Controls */}
+              <div className="mt-4 pt-4 border-t border-stone-200/70 dark:border-stone-800/70 space-y-3">
+                <div>
+                  <span className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                    Q&amp;A 背景画像・パララックス設定
+                  </span>
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 leading-relaxed">
+                    ホーム下部のQ&amp;Aエリアに全幅の背景画像を表示し、スクロール時に奥の画像だけをゆっくり動かします。
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="w-52 h-24 rounded-lg overflow-hidden border border-stone-200 dark:border-stone-700 bg-stone-100 dark:bg-stone-900 relative shrink-0 flex items-center justify-center">
+                    {draftSettings.faqBackgroundImage.trim() ? (
+                      <>
+                        <CoverImage
+                          src={draftSettings.faqBackgroundImage}
+                          alt="Q&A背景プレビュー"
+                          category="その他"
+                          fit="cover"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className={`absolute inset-0 pointer-events-none ${resolveFaqScrimClass(
+                            draftSettings.faqBackgroundTone,
+                            draftSettings.faqBackgroundOverlay,
+                          )}`}
+                        />
+                        <span
+                          aria-hidden="true"
+                          className={`relative z-10 text-xs font-bold tracking-tight ${
+                            draftSettings.faqBackgroundTone === 'dark'
+                              ? 'text-white'
+                              : 'text-[#222222]'
+                          }`}
+                        >
+                          Q&amp;A
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-stone-400">
+                        背景なし（シンプル表示）
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      ref={faqBgFileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (file) {
+                          void handleUploadFaqBackground(file);
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingFaqBg}
+                      onClick={() => faqBgFileInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 disabled:opacity-60 transition-colors cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>
+                        {uploadingFaqBg ? 'アップロード中...' : '画像をアップロード'}
+                      </span>
+                    </button>
+                    {draftSettings.faqBackgroundImage && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFaqBgUploadError(null);
+                          setDraftSettings({
+                            ...draftSettings,
+                            faqBackgroundImage: '',
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 cursor-pointer"
+                      >
+                        <span>背景なしにする</span>
+                      </button>
+                    )}
+                    {draftSettings.faqBackgroundImage !==
+                      DEFAULT_SITE_SETTINGS.faqBackgroundImage && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFaqBgUploadError(null);
+                          setDraftSettings({
+                            ...draftSettings,
+                            faqBackgroundImage:
+                              DEFAULT_SITE_SETTINGS.faqBackgroundImage,
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>デフォルトに戻す</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {faqBgUploadError && (
+                  <p className="text-xs text-red-600 dark:text-red-400">
+                    {faqBgUploadError}
+                  </p>
+                )}
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {CURATED_COVER_GALLERY.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setFaqBgUploadError(null);
+                        setDraftSettings({
+                          ...draftSettings,
+                          faqBackgroundImage: preset.src,
+                        });
+                      }}
+                      className={`aspect-video rounded-md overflow-hidden bg-stone-100 dark:bg-stone-900 border-2 cursor-pointer ${
+                        draftSettings.faqBackgroundImage === preset.src
+                          ? 'border-[#1E40AF]'
+                          : 'border-transparent opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      <img
+                        src={resolveStaticAssetUrl(preset.src)}
+                        alt={preset.label}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+
+                <input
+                  type="text"
+                  value={draftSettings.faqBackgroundImage}
+                  onChange={(e) =>
+                    setDraftSettings({
+                      ...draftSettings,
+                      faqBackgroundImage: e.target.value.slice(
+                        0,
+                        SITE_SETTINGS_LIMITS.faqBackgroundImageMax,
+                      ),
+                    })
+                  }
+                  placeholder="空欄で背景なし（画像URL / パス / media://... を指定可能）"
+                  className="w-full px-3 py-1.5 text-xs font-mono-tabular rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50"
+                />
+
+                <div className="rounded-lg border border-stone-200/70 dark:border-stone-800/70 bg-stone-50/40 dark:bg-stone-900/30 p-3 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-[11px] font-semibold text-stone-700 dark:text-stone-300">
+                      オーバーレイの色調
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {(
+                        [
+                          { id: 'dark', label: 'ダーク' },
+                          { id: 'light', label: 'ライト' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = draftSettings.faqBackgroundTone === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              setDraftSettings({
+                                ...draftSettings,
+                                faqBackgroundTone: opt.id,
+                              })
+                            }
+                            className={`px-3 py-1 text-[11px] font-medium rounded-md border transition-colors cursor-pointer ${
+                              active
+                                ? 'border-[#1E40AF] bg-[#1E40AF] text-white dark:border-[#93C5FD] dark:bg-[#93C5FD] dark:text-[#111110]'
+                                : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 hover:border-stone-400'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-[11px] font-semibold text-stone-700 dark:text-stone-300">
+                      オーバーレイの濃さ（{draftSettings.faqBackgroundOverlay}%）
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {[0, 20, 40, 50, 60, 70, 80, 90].map((val) => {
+                        const active = draftSettings.faqBackgroundOverlay === val;
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() =>
+                              setDraftSettings({
+                                ...draftSettings,
+                                faqBackgroundOverlay: val,
+                              })
+                            }
+                            className={`px-2 py-1 text-[11px] font-mono-tabular font-medium rounded-md border transition-colors cursor-pointer ${
+                              active
+                                ? 'border-[#1E40AF] bg-[#1E40AF] text-white dark:border-[#93C5FD] dark:bg-[#93C5FD] dark:text-[#111110]'
+                                : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 hover:border-stone-400'
+                            }`}
+                          >
+                            {val}%
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <label className="inline-flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300 cursor-pointer select-none pt-1">
+                    <input
+                      type="checkbox"
+                      checked={draftSettings.faqBackgroundParallax}
+                      onChange={(e) =>
+                        setDraftSettings({
+                          ...draftSettings,
+                          faqBackgroundParallax: e.target.checked,
+                        })
+                      }
+                      className="rounded border-stone-300 dark:border-stone-600 accent-[#1E40AF]"
+                    />
+                    <span>スクロール時に奥の背景画像だけ動かす（パララックス）</span>
+                  </label>
                 </div>
               </div>
             </div>

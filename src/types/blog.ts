@@ -154,6 +154,47 @@ export interface YouTubeVideoItem {
   url: string;
 }
 
+export interface FaqItem {
+  question: string;
+  answer: string;
+  hasContactLink: boolean;
+}
+
+export const DEFAULT_FAQ_ITEMS: FaqItem[] = [
+  {
+    question: 'このブログではどのような記事を扱っていますか？',
+    answer:
+      'Mac・iPhone・iPadなどのApple製品を中心に、デスク環境を整えるガジェットや、日常・仕事を効率化するAI活用術を実体験ベースで分かりやすく紹介しています。',
+    hasContactLink: false,
+  },
+  {
+    question: 'レビュー記事の製品選びや評価の基準を教えてください。',
+    answer:
+      '実際に使って良かった点だけでなく、気になった点や向いている人・向いていない人も率直にまとめるようにしています。長く使える実用性を重視して紹介しています。',
+    hasContactLink: false,
+  },
+  {
+    question: '気になる記事を検索したり、後から見返すことはできますか？',
+    answer:
+      '画面右上の「検索」からキーワードや製品名で記事を探せるほか、各カテゴリーのナビゲーションからテーマ別に一覧表示できます。',
+    hasContactLink: false,
+  },
+  {
+    question: 'YouTube動画と記事はどのように使い分ければいいですか？',
+    answer:
+      '記事でスペックやポイントを手早く確認し、YouTube動画では実際のサイズ感や使い勝手を映像でチェックしていただけます。',
+    hasContactLink: false,
+  },
+  {
+    question: 'レビュー依頼や記事に関する問い合わせはどこから送れますか？',
+    answer:
+      '製品レビューのご相談や記事内容に関するご質問、ご意見などは、お問い合わせページよりお気軽にご連絡ください。',
+    hasContactLink: true,
+  },
+];
+
+export type FaqBackgroundTone = 'dark' | 'light';
+
 export interface SiteSettings {
   siteName: string;
   siteSubtitle: string;
@@ -173,6 +214,11 @@ export interface SiteSettings {
   contactFormUrl: string;
   youtubeVideos: YouTubeVideoItem[];
   youtubeSliderIntervalSec: number;
+  faqItems: FaqItem[];
+  faqBackgroundImage: string;
+  faqBackgroundTone: FaqBackgroundTone;
+  faqBackgroundOverlay: number;
+  faqBackgroundParallax: boolean;
   sitePaused: boolean;
 }
 
@@ -195,6 +241,12 @@ export const SITE_SETTINGS_LIMITS = {
   youtubeVideoUrlMax: 300,
   youtubeSliderIntervalMinSec: 0,
   youtubeSliderIntervalMaxSec: 60,
+  faqItemsMaxCount: 15,
+  faqQuestionMax: 160,
+  faqAnswerMax: 800,
+  faqBackgroundImageMax: 1000,
+  faqBackgroundOverlayMin: 0,
+  faqBackgroundOverlayMax: 90,
 } as const;
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -217,6 +269,11 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   contactFormUrl: '@kou-g8t43j6TvS3W4Hqb7JtP',
   youtubeVideos: [],
   youtubeSliderIntervalSec: 5,
+  faqItems: DEFAULT_FAQ_ITEMS,
+  faqBackgroundImage: heroMacbookCover,
+  faqBackgroundTone: 'dark',
+  faqBackgroundOverlay: 50,
+  faqBackgroundParallax: true,
   sitePaused: false,
 };
 
