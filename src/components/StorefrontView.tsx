@@ -834,7 +834,13 @@ export function StorefrontView({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
+          <div
+            className={
+              digitalBooks.length === 1
+                ? 'max-w-[360px] mx-auto'
+                : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7'
+            }
+          >
             {digitalBooks.map((book) => (
               <EditorialPointerCard key={book.id} className="group">
                 <button
