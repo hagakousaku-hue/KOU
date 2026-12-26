@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Clock, ExternalLink, Folder, Search, X, Youtube } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, Clock, ExternalLink, Folder, Search, X, Youtube } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   extractYouTubeVideoId,
@@ -8,6 +8,7 @@ import {
 import type {
   Article,
   ArticleCategory,
+  DigitalBook,
   FaqItem,
   YouTubeVideoItem,
 } from '../types/blog';
@@ -32,12 +33,14 @@ interface StorefrontViewProps {
   youtubeVideos?: YouTubeVideoItem[];
   youtubeSliderIntervalSec?: number;
   faqItems?: FaqItem[];
+  digitalBooks?: DigitalBook[];
   socialYoutube?: string;
   likeCounts?: Record<string, number>;
   likedIds?: string[];
   likeBusyIds?: Record<string, boolean>;
   onToggleLike?: (articleId: string) => void;
   onOpenArticle: (articleId: string) => void;
+  onOpenDigitalBook?: (book: DigitalBook) => void;
   onCloseSearch: () => void;
   onOpenContact?: () => void;
 }
@@ -52,12 +55,14 @@ export function StorefrontView({
   youtubeVideos = [],
   youtubeSliderIntervalSec = 5,
   faqItems,
+  digitalBooks = [],
   socialYoutube = '',
   likeCounts = {},
   likedIds = [],
   likeBusyIds = {},
   onToggleLike,
   onOpenArticle,
+  onOpenDigitalBook,
   onCloseSearch,
   onOpenContact,
 }: StorefrontViewProps) {
@@ -810,6 +815,82 @@ export function StorefrontView({
           </div>
         )}
       </section>
+
+      {digitalBooks.length > 0 && (
+        <section
+          aria-label="デジタル本"
+          className="mt-12 pt-10 sm:mt-16 sm:pt-14 border-t border-stone-200/70 dark:border-stone-800/70"
+        >
+          <div className="text-center mb-7 sm:mb-10">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#222222] dark:text-[#F2F0EB]">
+              Digital Books
+            </h2>
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+              デジタル本
+            </p>
+            <div
+              aria-hidden="true"
+              className="w-8 h-px bg-stone-400 dark:bg-stone-600 mx-auto mt-3.5"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
+            {digitalBooks.map((book) => (
+              <EditorialPointerCard key={book.id} className="group">
+                <button
+                  type="button"
+                  onClick={() => onOpenDigitalBook?.(book)}
+                  className="relative block w-full aspect-video overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800/60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
+                >
+                  <EditorialParallaxFrame>
+                    <CoverImage
+                      src={book.coverImage}
+                      alt={book.title}
+                      category={book.category}
+                    />
+                  </EditorialParallaxFrame>
+                  <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium bg-[#161614]/70 text-[#F8F7F4] backdrop-blur-xs">
+                    <BookOpen className="w-3 h-3 shrink-0" />
+                    <span className="font-mono-tabular">{book.pageCount}P</span>
+                  </span>
+                </button>
+
+                <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400">
+                  <span className="inline-flex items-center gap-1 font-medium text-[#1E40AF] dark:text-[#93C5FD]">
+                    <BookOpen className="w-3 h-3" />
+                    <span>{book.category}</span>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 font-mono-tabular text-stone-400 dark:text-stone-500">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>{book.publishedAt}</span>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-tabular text-stone-400 dark:text-stone-500">
+                    {book.pageCount}ページ
+                  </span>
+                </div>
+
+                <h3 className="text-base font-bold leading-snug mt-1.5 text-[#222222] dark:text-[#F2F0EB] line-clamp-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpenDigitalBook?.(book)}
+                    className="text-left hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors cursor-pointer"
+                  >
+                    {book.title}
+                  </button>
+                </h3>
+
+                {book.description && (
+                  <p className="mt-2 text-xs text-stone-500 dark:text-stone-400 leading-relaxed line-clamp-2">
+                    {book.description}
+                  </p>
+                )}
+              </EditorialPointerCard>
+            ))}
+          </div>
+        </section>
+      )}
 
       <HomeFaqAccordion items={faqItems} onOpenContact={onOpenContact} />
     </main>

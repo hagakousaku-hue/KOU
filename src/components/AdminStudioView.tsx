@@ -5,6 +5,7 @@ import {
   ArrowUp,
   Bell,
   Bookmark,
+  BookOpen,
   Check,
   Copy,
   ExternalLink,
@@ -44,11 +45,13 @@ import {
   type ArticleStock,
   type ArticleStockFormInput,
   type ArticleStockStatus,
+  type DigitalBook,
   type NotificationFormInput,
   type NotificationItem,
   type SiteSettings,
 } from '../types/blog';
 import { AdminArticleStocksManager } from './AdminArticleStocksManager';
+import { AdminDigitalBooksManager } from './AdminDigitalBooksManager';
 import { AdminNotificationsManager } from './AdminNotificationsManager';
 import { BrandLogoLoader } from './BrandLogoLoader';
 import { CoverImage } from './CoverImage';
@@ -59,6 +62,7 @@ import { DEFAULT_SITE_LOGO_SRC, SiteLogoImage } from './SiteLogoImage';
 export type AdminStudioTab =
   | 'articles'
   | 'stocks'
+  | 'books'
   | 'notifications'
   | 'assistant'
   | 'profile';
@@ -69,6 +73,7 @@ interface AdminStudioViewProps {
   isAdmin: boolean;
   articles: Article[];
   stocks: ArticleStock[];
+  digitalBooks: DigitalBook[];
   notifications: NotificationItem[];
   likeCounts?: Record<string, number>;
   siteSettings: SiteSettings;
@@ -102,6 +107,11 @@ interface AdminStudioViewProps {
   ) => Promise<void>;
   onToggleNotificationActive: (item: NotificationItem) => Promise<void>;
   onDeleteNotification: (id: string) => Promise<void>;
+  onRefreshDigitalBooks: () => Promise<void>;
+  onToggleDigitalBookStatus: (book: DigitalBook) => Promise<void>;
+  onDeleteDigitalBook: (bookId: string) => Promise<void>;
+  onPreviewDigitalBook: (book: DigitalBook) => void;
+  onNotify: (msg: string) => void;
   onSaveSiteSettings: (next: SiteSettings) => Promise<void>;
   onToggleSitePaused: (nextPaused: boolean) => Promise<void>;
   onOpenGeneratedDraft: (draft: Partial<import('../types/blog').ArticleFormInput>) => void;
@@ -129,6 +139,7 @@ export function AdminStudioView({
   isAdmin,
   articles,
   stocks,
+  digitalBooks,
   notifications,
   likeCounts = {},
   siteSettings,
@@ -153,6 +164,11 @@ export function AdminStudioView({
   onSaveNotification,
   onToggleNotificationActive,
   onDeleteNotification,
+  onRefreshDigitalBooks,
+  onToggleDigitalBookStatus,
+  onDeleteDigitalBook,
+  onPreviewDigitalBook,
+  onNotify,
   onSaveSiteSettings,
   onToggleSitePaused,
   onOpenGeneratedDraft,
@@ -617,6 +633,18 @@ export function AdminStudioView({
           </button>
           <button
             type="button"
+            onClick={() => setStudioTab('books')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              studioTab === 'books'
+                ? 'bg-white dark:bg-stone-800 text-[#161614] dark:text-[#F2F0EB] shadow-xs'
+                : 'text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB]'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5 text-[#1E40AF] dark:text-[#93C5FD]" />
+            <span>デジタル本 ({digitalBooks.length})</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setStudioTab('notifications')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               studioTab === 'notifications'
@@ -667,6 +695,21 @@ export function AdminStudioView({
           onUpdateStockStatus={onUpdateStockStatus}
           onDeleteStock={onDeleteStock}
           onPromoteToDraft={onPromoteStockToDraft}
+        />
+      )}
+
+      {/* TAB: Digital Books PDF Manager */}
+      {studioTab === 'books' && (
+        <AdminDigitalBooksManager
+          books={digitalBooks}
+          authorId={user.uid}
+          isLoading={isLoading}
+          actionBusyId={actionBusyId}
+          onRefreshBooks={onRefreshDigitalBooks}
+          onToggleStatus={onToggleDigitalBookStatus}
+          onDeleteBook={onDeleteDigitalBook}
+          onPreviewBook={onPreviewDigitalBook}
+          onNotify={onNotify}
         />
       )}
 

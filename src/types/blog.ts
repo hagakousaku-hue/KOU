@@ -326,4 +326,48 @@ export const ARTICLE_STOCK_LIMITS = {
   tagMaxLength: 30,
 } as const;
 
+export type DigitalBookReadingDirection = 'ltr' | 'rtl';
 
+export interface DigitalBook {
+  id: string;
+  title: string;
+  description: string;
+  category: ArticleCategory;
+  coverImage: string;
+  coverIsAuto: boolean;
+  pageCount: number;
+  readingDirection: DigitalBookReadingDirection;
+  status: ArticleStatus;
+  publishedAt: string;
+  authorId: string;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface DigitalBookPage {
+  id: string;
+  pageNumber: number;
+  dataUrl: string;
+  width: number;
+  height: number;
+}
+
+export interface DigitalBookFormInput {
+  title: string;
+  description: string;
+  category: ArticleCategory;
+  coverImage: string;
+  coverIsAuto: boolean;
+  readingDirection: DigitalBookReadingDirection;
+  status: ArticleStatus;
+  publishedAt: string;
+}
+
+export const DIGITAL_BOOK_LIMITS = {
+  titleMax: 120,
+  descriptionMax: 400,
+  coverImageMax: 1000,
+  pageCountMax: 80,
+  publishedAtMax: 40,
+  pageDataUrlMax: 660000,
+} as const;

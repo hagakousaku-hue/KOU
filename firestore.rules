@@ -342,6 +342,47 @@ service cloud.firestore {
       data.updatedAt is timestamp;
     }
 
+    function isValidDigitalBook(data) {
+      return data.keys().hasAll([
+        'title', 'description', 'category', 'coverImage', 'coverIsAuto',
+        'pageCount', 'readingDirection', 'status', 'publishedAt',
+        'authorId', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'description', 'category', 'coverImage', 'coverIsAuto',
+        'pageCount', 'readingDirection', 'status', 'publishedAt',
+        'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      data.description is string && data.description.size() <= 400 &&
+      data.category in ['Apple製品', 'ガジェット', 'AI活用', 'その他'] &&
+      data.coverImage is string && data.coverImage.size() <= 1000 &&
+      data.coverIsAuto is bool &&
+      data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 80 &&
+      data.readingDirection in ['ltr', 'rtl'] &&
+      data.status in ['draft', 'published'] &&
+      data.publishedAt is string && data.publishedAt.size() >= 1 && data.publishedAt.size() <= 40 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidDigitalBookPage(data) {
+      return data.keys().hasAll([
+        'pageNumber', 'dataUrl', 'width', 'height', 'authorId', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'pageNumber', 'dataUrl', 'width', 'height', 'authorId', 'createdAt'
+      ]) &&
+      data.pageNumber is int && data.pageNumber >= 1 && data.pageNumber <= 80 &&
+      data.dataUrl is string &&
+      data.dataUrl.size() >= 20 &&
+      data.dataUrl.size() <= 700000 &&
+      data.dataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$') &&
+      data.width is int && data.width >= 1 && data.width <= 4096 &&
+      data.height is int && data.height >= 1 && data.height <= 4096 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp;
+    }
+
     // --- Collection Rules ---
     match /articles/{articleId} {
       allow get: if isValidId(articleId) && (isAdmin() || (resource != null && existing().status == 'published'));
@@ -555,6 +596,69 @@ service cloud.firestore {
         );
 
       allow delete: if isAdmin() && isValidId(stockId);
+    }
+
+    match /digital_books/{bookId} {
+      allow get: if isValidId(bookId) && (isAdmin() || (resource != null && existing().status == 'published'));
+      allow list: if isAdmin() || existing().status == 'published';
+
+      allow create: if isAdmin() &&
+        isValidId(bookId) &&
+        isValidDigitalBook(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(bookId) &&
+        isValidDigitalBook(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'category', 'coverImage', 'coverIsAuto',
+            'pageCount', 'readingDirection', 'status', 'publishedAt', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isAdmin() && isValidId(bookId);
+
+      match /pages/{pageId} {
+        allow get: if isValidId(bookId) && isValidId(pageId) && (
+          isAdmin() || (
+            exists(/databases/$(database)/documents/digital_books/$(bookId)) &&
+            get(/databases/$(database)/documents/digital_books/$(bookId)).data.status == 'published'
+          )
+        );
+        allow list: if isValidId(bookId) && (
+          isAdmin() || (
+            exists(/databases/$(database)/documents/digital_books/$(bookId)) &&
+            get(/databases/$(database)/documents/digital_books/$(bookId)).data.status == 'published'
+          )
+        );
+
+        allow create: if isAdmin() &&
+          isValidId(bookId) &&
+          isValidId(pageId) &&
+          isValidDigitalBookPage(incoming()) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().createdAt == request.time;
+
+        allow update: if isAdmin() &&
+          isValidId(bookId) &&
+          isValidId(pageId) &&
+          isValidDigitalBookPage(incoming()) &&
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'pageNumber', 'dataUrl', 'width', 'height'
+          ]);
+
+        allow delete: if isAdmin() && isValidId(bookId) && isValidId(pageId);
+      }
     }
   }
 }

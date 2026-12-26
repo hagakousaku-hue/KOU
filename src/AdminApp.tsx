@@ -6,6 +6,7 @@ import { ArrowLeft, ExternalLink, Moon, Sun } from 'lucide-react';
 import { AdminStudioView, type AdminStudioTab } from './components/AdminStudioView';
 import { ArticleDetailView } from './components/ArticleDetailView';
 import { ArticleEditorView } from './components/ArticleEditorView';
+import { DigitalBookReaderModal } from './components/DigitalBookReaderModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { SiteAnnouncementBar, SiteFooter } from './components/PublicSiteChrome';
@@ -22,6 +23,11 @@ import {
   updateArticle,
 } from './lib/articles';
 import { getCachedHeaderLogoRef, subscribeHeaderLogoChange } from './lib/brandLogo';
+import {
+  deleteDigitalBook,
+  fetchAllDigitalBooksAdmin,
+  toggleDigitalBookStatus,
+} from './lib/digitalBooks';
 import { auth, db, signInWithGoogle, signOutAdmin } from './lib/firebase';
 import { fetchAllArticleLikes } from './lib/likes';
 import {
@@ -48,6 +54,7 @@ import {
   type ArticleStock,
   type ArticleStockFormInput,
   type ArticleStockStatus,
+  type DigitalBook,
   type NotificationFormInput,
   type NotificationItem,
   type SiteSettings,
@@ -77,6 +84,8 @@ function AdminShell() {
   }));
   const [adminArticles, setAdminArticles] = useState<Article[]>([]);
   const [adminStocks, setAdminStocks] = useState<ArticleStock[]>([]);
+  const [adminDigitalBooks, setAdminDigitalBooks] = useState<DigitalBook[]>([]);
+  const [previewBook, setPreviewBook] = useState<DigitalBook | null>(null);
   const [adminNotifications, setAdminNotifications] = useState<NotificationItem[]>(
     [],
   );
@@ -125,18 +134,21 @@ function AdminShell() {
         loadedLikes,
         loadedNotifications,
         loadedStocks,
+        loadedBooks,
       ] = await Promise.all([
         fetchAllArticlesAdmin(),
         fetchSiteSettings(),
         fetchAllArticleLikes().catch(() => ({} as Record<string, number>)),
         fetchAllNotificationsAdmin().catch(() => [] as NotificationItem[]),
         fetchAllArticleStocksAdmin().catch(() => [] as ArticleStock[]),
+        fetchAllDigitalBooksAdmin().catch(() => [] as DigitalBook[]),
       ]);
       setAdminArticles(list);
       setSiteSettings(loadedSettings);
       setLikeCounts(loadedLikes);
       setAdminNotifications(loadedNotifications);
       setAdminStocks(loadedStocks);
+      setAdminDigitalBooks(loadedBooks);
     } finally {
       setIsLoadingAdmin(false);
     }
@@ -161,6 +173,7 @@ function AdminShell() {
         setIsAdmin(false);
         setAdminArticles([]);
         setAdminStocks([]);
+        setAdminDigitalBooks([]);
         setAuthReady(true);
         return;
       }
@@ -422,6 +435,34 @@ function AdminShell() {
     }
   };
 
+  const handleToggleDigitalBookStatus = async (book: DigitalBook) => {
+    const nextStatus: ArticleStatus =
+      book.status === 'published' ? 'draft' : 'published';
+    setActionBusyId(book.id);
+    try {
+      await toggleDigitalBookStatus(book.id, nextStatus);
+      await refreshAdminData();
+      showToast(
+        nextStatus === 'published'
+          ? 'デジタル本を公開しました。'
+          : 'デジタル本を下書き（非公開）にしました。',
+      );
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleDeleteDigitalBook = async (bookId: string) => {
+    setActionBusyId(bookId);
+    try {
+      await deleteDigitalBook(bookId);
+      await refreshAdminData();
+      showToast('デジタル本を削除しました。');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
   const handlePromoteStockToDraft = (stock: ArticleStock) => {
     setRoute({
       view: 'editor',
@@ -526,7 +567,7 @@ function AdminShell() {
                 setRoute({ view: 'studio' });
               }}
               className={`whitespace-nowrap shrink-0 cursor-pointer ${
-                route.view === 'studio' && studioTab !== 'stocks'
+                route.view === 'studio' && studioTab !== 'stocks' && studioTab !== 'books'
                   ? 'text-[#161614] dark:text-[#F2F0EB]'
                   : 'hover:text-[#161614] dark:hover:text-[#F2F0EB]'
               }`}
@@ -548,6 +589,20 @@ function AdminShell() {
                   }`}
                 >
                   記事ストック
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudioTab('books');
+                    setRoute({ view: 'studio' });
+                  }}
+                  className={`hidden sm:inline whitespace-nowrap shrink-0 cursor-pointer ${
+                    route.view === 'studio' && studioTab === 'books'
+                      ? 'text-[#161614] dark:text-[#F2F0EB]'
+                      : 'hover:text-[#161614] dark:hover:text-[#F2F0EB]'
+                  }`}
+                >
+                  デジタル本
                 </button>
                 <button
                   type="button"
@@ -601,6 +656,7 @@ function AdminShell() {
             isAdmin={isAdmin}
             articles={adminArticles}
             stocks={adminStocks}
+            digitalBooks={adminDigitalBooks}
             notifications={adminNotifications}
             likeCounts={likeCounts}
             siteSettings={siteSettings}
@@ -632,6 +688,11 @@ function AdminShell() {
             onSaveNotification={handleSaveNotification}
             onToggleNotificationActive={handleToggleNotificationActive}
             onDeleteNotification={handleDeleteNotification}
+            onRefreshDigitalBooks={refreshAdminData}
+            onToggleDigitalBookStatus={handleToggleDigitalBookStatus}
+            onDeleteDigitalBook={handleDeleteDigitalBook}
+            onPreviewDigitalBook={(book) => setPreviewBook(book)}
+            onNotify={showToast}
             onSaveSiteSettings={handleSaveSettings}
             onToggleSitePaused={handleToggleSitePaused}
             onOpenGeneratedDraft={(draft) =>
@@ -720,6 +781,11 @@ function AdminShell() {
           </>
         )}
       </div>
+
+      <DigitalBookReaderModal
+        book={previewBook}
+        onClose={() => setPreviewBook(null)}
+      />
 
       {toastMessage && (
         <div

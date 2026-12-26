@@ -574,6 +574,112 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "DigitalBook": {
+      "title": "DigitalBook",
+      "description": "Uploaded PDF digital book metadata displayed below the YouTube section on the home page.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Apple製品", "ガジェット", "AI活用", "その他"]
+        },
+        "coverImage": {
+          "type": "string",
+          "description": "16:9 cover thumbnail image path, URL, or media:// reference.",
+          "maxLength": 1000
+        },
+        "coverIsAuto": {
+          "type": "boolean",
+          "description": "Whether coverImage was automatically generated from page 1 of the PDF."
+        },
+        "pageCount": {
+          "type": "integer",
+          "description": "Total number of rendered pages stored in the pages subcollection (1 to 80)."
+        },
+        "readingDirection": {
+          "type": "string",
+          "enum": ["ltr", "rtl"],
+          "description": "Page turning direction: ltr (left-to-right binding) or rtl (Japanese right-to-left binding)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "publishedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "category",
+        "coverImage",
+        "coverIsAuto",
+        "pageCount",
+        "readingDirection",
+        "status",
+        "publishedAt",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DigitalBookPage": {
+      "title": "DigitalBookPage",
+      "description": "Single rendered raster image page belonging to a DigitalBook.",
+      "type": "object",
+      "properties": {
+        "pageNumber": {
+          "type": "integer",
+          "description": "1-based page index (1 to 80)."
+        },
+        "dataUrl": {
+          "type": "string",
+          "description": "Compressed base64 image Data URL (JPEG, PNG, or WebP).",
+          "minLength": 20,
+          "maxLength": 700000
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["pageNumber", "dataUrl", "width", "height", "authorId", "createdAt"]
     }
   },
   "firestore": {
@@ -630,6 +736,18 @@
         "$ref": "#/entities/ArticleStock"
       },
       "description": "Admin-only stocked article ideas, outlines, and draft memos. All operations strictly restricted to verified blog admins."
+    },
+    "/digital_books/{bookId}": {
+      "schema": {
+        "$ref": "#/entities/DigitalBook"
+      },
+      "description": "Digital PDF books collection. Publicly readable when status is published; full read/write restricted to verified blog admins."
+    },
+    "/digital_books/{bookId}/pages/{pageId}": {
+      "schema": {
+        "$ref": "#/entities/DigitalBookPage"
+      },
+      "description": "Rendered image pages of a digital book. Publicly readable when the parent digital book is published; writable only by verified blog admins."
     }
   }
 }

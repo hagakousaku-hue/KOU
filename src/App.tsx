@@ -3,6 +3,7 @@ import { AnimatePresence, MotionConfig } from 'motion/react';
 import { ArticleDetailView } from './components/ArticleDetailView';
 import { BrandLogoLoader } from './components/BrandLogoLoader';
 import { ContactView } from './components/ContactView';
+import { DigitalBookReaderModal } from './components/DigitalBookReaderModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header, type PublicRoute } from './components/Header';
 import { MaintenanceView } from './components/MaintenanceView';
@@ -11,6 +12,7 @@ import { SiteAnnouncementBar, SiteFooter } from './components/PublicSiteChrome';
 import { StorefrontView } from './components/StorefrontView';
 import { STARTER_ARTICLES } from './data/starterArticles';
 import { fetchPublishedArticles } from './lib/articles';
+import { fetchPublishedDigitalBooks } from './lib/digitalBooks';
 import {
   fetchAllArticleLikes,
   loadLikedArticleIds,
@@ -24,6 +26,7 @@ import {
   DEFAULT_SITE_SETTINGS,
   type Article,
   type ArticleCategory,
+  type DigitalBook,
   type NotificationItem,
   type SiteSettings,
 } from './types/blog';
@@ -118,6 +121,14 @@ function PublicBlogShell() {
     headerLogoImage: getCachedHeaderLogoRef(),
   }));
   const [publishedArticles, setPublishedArticles] = useState<Article[]>([]);
+  const [digitalBooks, setDigitalBooks] = useState<DigitalBook[]>([]);
+  const [activeBookId, setActiveBookId] = useState<string | null>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('book');
+    } catch {
+      return null;
+    }
+  });
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isLoadingStorefront, setIsLoadingStorefront] = useState(true);
   const [minSplashElapsed, setMinSplashElapsed] = useState(false);
@@ -201,17 +212,24 @@ function PublicBlogShell() {
 
   const refreshPublicBlogSilently = useCallback(async () => {
     try {
-      const [list, loadedSettings, loadedLikes, loadedNotifications] =
-        await Promise.all([
-          fetchPublishedArticles().catch(() => null),
-          fetchSiteSettings().catch(() => null),
-          fetchAllArticleLikes().catch(() => null),
-          fetchActiveNotifications().catch(() => null),
-        ]);
+      const [
+        list,
+        loadedSettings,
+        loadedLikes,
+        loadedNotifications,
+        loadedBooks,
+      ] = await Promise.all([
+        fetchPublishedArticles().catch(() => null),
+        fetchSiteSettings().catch(() => null),
+        fetchAllArticleLikes().catch(() => null),
+        fetchActiveNotifications().catch(() => null),
+        fetchPublishedDigitalBooks().catch(() => null),
+      ]);
       if (list !== null) setPublishedArticles(list);
       if (loadedSettings !== null) setSiteSettings(loadedSettings);
       if (loadedLikes !== null) setLikeCounts(loadedLikes);
       if (loadedNotifications !== null) setNotifications(loadedNotifications);
+      if (loadedBooks !== null) setDigitalBooks(loadedBooks);
       if (list === null && loadedSettings === null) {
         setErrorNotice(
           'データの読み込み中にエラーが発生しました。時間をおいて再読み込みしても改善しない場合は、管理者にお問い合わせください。',
@@ -274,6 +292,11 @@ function PublicBlogShell() {
     if (route.view !== 'article') return null;
     return storefrontArticles.find((a) => a.id === route.articleId) ?? null;
   }, [route, storefrontArticles]);
+
+  const activeDigitalBook = useMemo(() => {
+    if (!activeBookId) return null;
+    return digitalBooks.find((b) => b.id === activeBookId) ?? null;
+  }, [activeBookId, digitalBooks]);
 
   const relatedArticles = useMemo(() => {
     if (!activeReadingArticle) return [];
@@ -479,12 +502,21 @@ function PublicBlogShell() {
                 youtubeVideos={siteSettings.youtubeVideos}
                 youtubeSliderIntervalSec={siteSettings.youtubeSliderIntervalSec}
                 faqItems={siteSettings.faqItems}
+                digitalBooks={digitalBooks}
                 socialYoutube={siteSettings.socialYoutube}
                 likeCounts={likeCounts}
                 likedIds={likedIds}
                 likeBusyIds={likeBusyIds}
                 onToggleLike={handleToggleLike}
                 onOpenArticle={navigateToArticle}
+                onOpenDigitalBook={(book) => {
+                  setActiveBookId(book.id);
+                  window.history.replaceState(
+                    null,
+                    '',
+                    `${window.location.pathname}?book=${encodeURIComponent(book.id)}`,
+                  );
+                }}
                 onCloseSearch={() => setIsSearchOpen(false)}
                 onOpenContact={navigateToContact}
               />
@@ -579,6 +611,22 @@ function PublicBlogShell() {
             siteSettings={siteSettings}
             onSelectCategory={(cat) => navigateToStorefront(cat)}
             onOpenContact={navigateToContact}
+          />
+
+          <DigitalBookReaderModal
+            book={activeDigitalBook}
+            onClose={() => {
+              setActiveBookId(null);
+              const url = new URL(window.location.href);
+              if (url.searchParams.has('book')) {
+                url.searchParams.delete('book');
+                window.history.replaceState(
+                  null,
+                  '',
+                  `${url.pathname}${url.search}`,
+                );
+              }
+            }}
           />
         </>
       )}
