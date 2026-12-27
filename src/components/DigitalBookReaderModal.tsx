@@ -36,6 +36,16 @@ interface PageTurnAnim {
   visualFlipDir: 'to-left' | 'to-right';
   isForward: boolean;
   mode: 'spread' | 'single' | 'cover-bridge';
+  startProgress?: number;
+  cancelled?: boolean;
+  durationSec?: number;
+}
+
+interface SingleDragState {
+  direction: 'forward' | 'backward';
+  fromPage: number;
+  targetPage: number;
+  progress: number;
 }
 
 function getVisualOrder(pages: number[], isRtl: boolean): number[] {
@@ -148,9 +158,10 @@ function BookSheetFace({
 }
 
 const SPREAD_FLIP_DURATION = 0.62;
-const SINGLE_FLIP_DURATION = 0.48;
+const SINGLE_FLIP_DURATION = 0.42;
 const COVER_BRIDGE_DURATION = 0.48;
 const PAGE_FLIP_EASE: [number, number, number, number] = [0.34, 0.04, 0.22, 1];
+const SINGLE_CURL_EASE: [number, number, number, number] = [0.22, 0.9, 0.28, 1];
 
 export function DigitalBookReaderModal({
   book,
@@ -158,7 +169,16 @@ export function DigitalBookReaderModal({
 }: DigitalBookReaderModalProps) {
   const prefersReducedMotion = useReducedMotion();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const touchStartRef = useRef<{
+    x: number;
+    y: number;
+    lastX: number;
+    lastTime: number;
+    velocityX: number;
+    axis: 'undecided' | 'horizontal' | 'vertical';
+    frameWidth: number;
+  } | null>(null);
   const flipTimerRef = useRef<number | null>(null);
   const flipIdCounterRef = useRef(0);
 
@@ -173,6 +193,7 @@ export function DigitalBookReaderModal({
 
   const [currentPage, setCurrentPage] = useState(1);
   const [turnAnim, setTurnAnim] = useState<PageTurnAnim | null>(null);
+  const [dragState, setDragState] = useState<SingleDragState | null>(null);
   const [pagesMap, setPagesMap] = useState<Record<number, DigitalBookPage | null>>({});
   const [loadingMap, setLoadingMap] = useState<Record<number, boolean>>({});
 
@@ -202,6 +223,7 @@ export function DigitalBookReaderModal({
     if (!book) return;
     clearFlipTimer();
     setTurnAnim(null);
+    setDragState(null);
     setCurrentPage(1);
     setIsZoomed(false);
     setShowPagePicker(false);
@@ -426,28 +448,212 @@ export function DigitalBookReaderModal({
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (isZoomed) return;
+    if (isZoomed || showPagePicker || !book) return;
     const touch = e.touches[0];
     if (!touch) return;
-    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    const frameWidth = Math.max(
+      240,
+      Math.min(window.innerWidth * 0.92, stageRef.current?.clientWidth || window.innerWidth),
+    );
+    touchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      lastX: touch.clientX,
+      lastTime: performance.now(),
+      velocityX: 0,
+      axis: 'undecided',
+      frameWidth,
+    };
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (isZoomed || isSpreadActive || prefersReducedMotion || !book) return;
+    const st = touchStartRef.current;
+    const touch = e.touches[0];
+    if (!st || !touch) return;
+
+    const dx = touch.clientX - st.x;
+    const dy = touch.clientY - st.y;
+    const now = performance.now();
+    const dt = Math.max(1, now - st.lastTime);
+    st.velocityX = (touch.clientX - st.lastX) / dt;
+    st.lastX = touch.clientX;
+    st.lastTime = now;
+
+    if (st.axis === 'undecided') {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      st.axis = Math.abs(dx) >= Math.abs(dy) * 1.1 ? 'horizontal' : 'vertical';
+    }
+    if (st.axis !== 'horizontal') return;
+
+    // Cancel any settling animation so the user grabs the page immediately
+    if (turnAnim) {
+      clearFlipTimer();
+      setTurnAnim(null);
+    }
+
+    const isSwipingLeft = dx < 0;
+    const direction: 'forward' | 'backward' = isRtl
+      ? isSwipingLeft
+        ? 'backward'
+        : 'forward'
+      : isSwipingLeft
+        ? 'forward'
+        : 'backward';
+
+    const targetIdx =
+      direction === 'forward' ? activeSpreadIndex + 1 : activeSpreadIndex - 1;
+    const outOfBounds = targetIdx < 0 || targetIdx >= spreads.length;
+
+    if (outOfBounds) {
+      // Gentle rubber-band resistance at first / last page
+      const damp = Math.min(0.14, Math.abs(dx) / (st.frameWidth * 3.8));
+      setDragState({
+        direction,
+        fromPage: activeSpread.pages[0],
+        targetPage: activeSpread.pages[0],
+        progress: damp,
+      });
+      return;
+    }
+
+    const rawProgress = Math.max(0, Math.min(1, Math.abs(dx) / (st.frameWidth * 0.88)));
+    setDragState({
+      direction,
+      fromPage: activeSpread.pages[0],
+      targetPage: spreads[targetIdx].pages[0],
+      progress: rawProgress,
+    });
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (isZoomed || !touchStartRef.current) return;
-    const touch = e.changedTouches[0];
-    if (!touch) return;
-    const dx = touch.clientX - touchStartRef.current.x;
-    const dy = touch.clientY - touchStartRef.current.y;
+    const st = touchStartRef.current;
     touchStartRef.current = null;
-    if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-
-    if (dx < 0) {
-      if (isRtl) goPrev();
-      else goNext();
-    } else {
-      if (isRtl) goNext();
-      else goPrev();
+    if (isZoomed || !st || !book) {
+      setDragState(null);
+      return;
     }
+
+    const touch = e.changedTouches[0];
+    const endX = touch ? touch.clientX : st.lastX;
+    const endY = touch ? touch.clientY : st.y;
+    const dx = endX - st.x;
+    const dy = endY - st.y;
+
+    // Desktop or reduced-motion simple swipe fallback
+    if (isSpreadActive || prefersReducedMotion) {
+      setDragState(null);
+      if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      if (dx < 0) {
+        if (isRtl) goPrev();
+        else goNext();
+      } else {
+        if (isRtl) goNext();
+        else goPrev();
+      }
+      return;
+    }
+
+    if (st.axis !== 'horizontal' || !dragState) {
+      setDragState(null);
+      return;
+    }
+
+    const currentDrag = dragState;
+    setDragState(null);
+
+    const targetIdx =
+      currentDrag.direction === 'forward'
+        ? activeSpreadIndex + 1
+        : activeSpreadIndex - 1;
+    const isForward = currentDrag.direction === 'forward';
+    const visualFlipDir: 'to-left' | 'to-right' = isRtl
+      ? isForward
+        ? 'to-right'
+        : 'to-left'
+      : isForward
+        ? 'to-left'
+        : 'to-right';
+
+    // Smooth rubber-band bounce-back at first / last page
+    if (targetIdx < 0 || targetIdx >= spreads.length) {
+      if (currentDrag.progress > 0.005) {
+        clearFlipTimer();
+        flipIdCounterRef.current += 1;
+        const animId = flipIdCounterRef.current;
+        const durationSec = 0.22;
+        setTurnAnim({
+          id: animId,
+          fromPages: [currentDrag.fromPage],
+          toPages: [currentDrag.fromPage],
+          visualFlipDir,
+          isForward,
+          mode: 'single',
+          startProgress: currentDrag.progress,
+          cancelled: true,
+          durationSec,
+        });
+        flipTimerRef.current = window.setTimeout(() => {
+          setTurnAnim((curr) => (curr && curr.id === animId ? null : curr));
+          flipTimerRef.current = null;
+        }, durationSec * 1000 + 35);
+      }
+      return;
+    }
+
+    // Determine whether flick velocity or drag distance commits the page turn
+    const velocityInTurnDir =
+      visualFlipDir === 'to-left' ? -st.velocityX : st.velocityX;
+    const shouldCommit =
+      currentDrag.progress >= 0.22 || velocityInTurnDir > 0.35;
+
+    clearFlipTimer();
+    flipIdCounterRef.current += 1;
+    const animId = flipIdCounterRef.current;
+
+    if (shouldCommit) {
+      const remaining = Math.max(0.18, 1 - currentDrag.progress);
+      const durationSec = Math.max(0.18, Math.min(0.42, remaining * 0.42));
+      setCurrentPage(spreads[targetIdx].pages[0]);
+      setTurnAnim({
+        id: animId,
+        fromPages: [currentDrag.fromPage],
+        toPages: [currentDrag.targetPage],
+        visualFlipDir,
+        isForward,
+        mode: 'single',
+        startProgress: currentDrag.progress,
+        cancelled: false,
+        durationSec,
+      });
+      flipTimerRef.current = window.setTimeout(() => {
+        setTurnAnim((curr) => (curr && curr.id === animId ? null : curr));
+        flipTimerRef.current = null;
+      }, durationSec * 1000 + 35);
+    } else {
+      // Smoothly spring back flat without changing page
+      const durationSec = Math.max(0.16, Math.min(0.32, currentDrag.progress * 0.45));
+      setTurnAnim({
+        id: animId,
+        fromPages: [currentDrag.fromPage],
+        toPages: [currentDrag.targetPage],
+        visualFlipDir,
+        isForward,
+        mode: 'single',
+        startProgress: currentDrag.progress,
+        cancelled: true,
+        durationSec,
+      });
+      flipTimerRef.current = window.setTimeout(() => {
+        setTurnAnim((curr) => (curr && curr.id === animId ? null : curr));
+        flipTimerRef.current = null;
+      }, durationSec * 1000 + 35);
+    }
+  };
+
+  const handleTouchCancel = () => {
+    touchStartRef.current = null;
+    setDragState(null);
   };
 
   if (!book) return null;
@@ -619,13 +825,16 @@ export function DigitalBookReaderModal({
 
         {/* Main Reading Desk Stage */}
         <div
+          ref={stageRef}
           className={`relative flex-1 min-h-0 flex items-center justify-center ${
             isZoomed
               ? 'overflow-auto items-start py-6 px-4'
-              : 'overflow-hidden px-3 sm:px-14 py-3 sm:py-5'
+              : 'overflow-hidden px-3 sm:px-14 py-3 sm:py-5 touch-pan-y'
           }`}
           onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchCancel}
         >
           {/* Desktop side floating navigation arrows */}
           {!isZoomed && (
@@ -848,105 +1057,192 @@ export function DigitalBookReaderModal({
                     </div>
                   );
                 })()
-              ) : turnAnim?.mode === 'single' ? (
-                /* CASE 2: Mobile Single-Page Realistic Peel / Swing-Back */
+              ) : dragState || turnAnim?.mode === 'single' ? (
+                /* CASE 2: Mobile Single-Page Apple Books-style Curled Peel / Pull-Back (Live Drag + Animated Release) */
                 (() => {
-                  const hingeLeft = turnAnim.visualFlipDir === 'to-left';
-                  // Going forward peels the old page away; going backward swings the incoming page back into place
-                  const peelOut = turnAnim.isForward;
-                  const basePageNum = peelOut
-                    ? turnAnim.toPages[0]
-                    : turnAnim.fromPages[0];
-                  const leafPageNum = peelOut
-                    ? turnAnim.fromPages[0]
-                    : turnAnim.toPages[0];
+                  const isLiveDrag = Boolean(dragState);
+                  const isForwardTurn = isLiveDrag
+                    ? dragState!.direction === 'forward'
+                    : turnAnim!.isForward;
+                  const visualFlipDir: 'to-left' | 'to-right' = isLiveDrag
+                    ? isRtl
+                      ? isForwardTurn
+                        ? 'to-right'
+                        : 'to-left'
+                      : isForwardTurn
+                        ? 'to-left'
+                        : 'to-right'
+                    : turnAnim!.visualFlipDir;
 
-                  const openAngle =
-                    peelOut
-                      ? hingeLeft
-                        ? -108
-                        : 108
-                      : isRtl
-                        ? 108
-                        : -108;
+                  const fromNum = isLiveDrag
+                    ? dragState!.fromPage
+                    : turnAnim!.fromPages[0];
+                  const toNum = isLiveDrag
+                    ? dragState!.targetPage
+                    : turnAnim!.toPages[0];
+                  const isOutOfBounds = fromNum === toNum;
 
-                  const leafOrigin = peelOut
-                    ? hingeLeft
-                      ? 'left center'
-                      : 'right center'
-                    : isRtl
-                      ? 'right center'
-                      : 'left center';
+                  const startP = isLiveDrag
+                    ? dragState!.progress
+                    : (turnAnim!.startProgress ?? 0);
+                  const endP = isLiveDrag
+                    ? dragState!.progress
+                    : turnAnim!.cancelled
+                      ? 0
+                      : 1;
+                  const animDur = isLiveDrag
+                    ? 0
+                    : (turnAnim!.durationSec ?? SINGLE_FLIP_DURATION);
+
+                  // Forward peels the old page off the top revealing the next page beneath;
+                  // Backward pulls the previous page back across over the current page.
+                  const topSheetNum = isForwardTurn ? fromNum : toNum;
+                  const bottomSheetNum = isForwardTurn ? toNum : fromNum;
+
+                  // When moving leftwards: forward exits to -105%; backward pulls from +105% -> 0%
+                  const slideSign =
+                    visualFlipDir === 'to-left' ? -1 : 1;
+
+                  // Cast shadow rides on the trailing edge of the moving top page
+                  const shadowOnRight =
+                    (isForwardTurn && slideSign === -1) ||
+                    (!isForwardTurn && slideSign === 1);
+                  const liftSign = shadowOnRight ? 1 : -1;
+
+                  const computeTopX = (p: number) => {
+                    if (isOutOfBounds) {
+                      return `${slideSign * p * 28}%`;
+                    }
+                    if (isForwardTurn) {
+                      return `${slideSign * p * 105}%`;
+                    }
+                    // Incoming previous page slides from opposite side back to 0
+                    return `${-slideSign * (1 - p) * 105}%`;
+                  };
+
+                  const computeTopRotateY = (p: number) => {
+                    if (isOutOfBounds) return liftSign * p * 2.5;
+                    if (isForwardTurn) return liftSign * p * 11;
+                    return liftSign * (1 - p) * 10;
+                  };
+
+                  const computeBottomScale = (p: number) => {
+                    if (isOutOfBounds) return 1;
+                    return isForwardTurn
+                      ? 0.955 + 0.045 * p
+                      : 1 - 0.045 * p;
+                  };
+
+                  const computeBottomDim = (p: number) => {
+                    if (isOutOfBounds) return 0;
+                    return isForwardTurn ? (1 - p) * 0.38 : p * 0.38;
+                  };
+
+                  const activeSingleAspect = getPageAspect(
+                    pagesMap,
+                    isForwardTurn ? fromNum : toNum,
+                  );
 
                   return (
                     <div
-                      key={`single-anim-${turnAnim.id}`}
-                      className="relative rounded-[4px] shadow-[0_24px_56px_rgba(0,0,0,0.56),0_4px_10px_rgba(0,0,0,0.3)] bg-[#ECEAE4]"
+                      key={`single-turn-${topSheetNum}-${bottomSheetNum}`}
+                      className="relative"
                       style={{
-                        aspectRatio: `${singlePageAspect}`,
-                        height: `min(calc(100dvh - 150px), calc(92vw / ${singlePageAspect}))`,
+                        aspectRatio: `${activeSingleAspect}`,
+                        height: `min(calc(100dvh - 150px), calc(92vw / ${activeSingleAspect}))`,
                         maxWidth: '92vw',
-                        transformStyle: 'preserve-3d',
+                        perspective: '1400px',
                       }}
                     >
-                      {/* Stationary underlying page */}
-                      <div className="relative w-full h-full overflow-hidden rounded-[4px]">
-                        <BookSheetFace {...getPageProps(basePageNum)} side="single" />
+                      {/* Stationary underlying page (softly rising / receding for paper depth) */}
+                      {!isOutOfBounds && (
+                        <motion.div
+                          initial={{ scale: computeBottomScale(startP) }}
+                          animate={{ scale: computeBottomScale(endP) }}
+                          transition={
+                            isLiveDrag
+                              ? { duration: 0 }
+                              : { duration: animDur, ease: SINGLE_CURL_EASE }
+                          }
+                          className="absolute inset-0 rounded-[4px] overflow-hidden bg-[#FCFBF8] shadow-[0_18px_46px_rgba(0,0,0,0.48)]"
+                          style={{ willChange: 'transform' }}
+                        >
+                          <BookSheetFace
+                            {...getPageProps(bottomSheetNum)}
+                            side="single"
+                          />
                         <motion.div
                           aria-hidden="true"
-                          initial={{ opacity: peelOut ? 0.36 : 0 }}
-                          animate={{ opacity: peelOut ? 0 : 0.32 }}
-                          transition={{
-                            duration: SINGLE_FLIP_DURATION,
-                            ease: PAGE_FLIP_EASE,
-                          }}
+                          initial={{ opacity: computeBottomDim(startP) }}
+                          animate={{ opacity: computeBottomDim(endP) }}
+                          transition={
+                            isLiveDrag
+                              ? { duration: 0 }
+                              : { duration: animDur, ease: SINGLE_CURL_EASE }
+                          }
                           className={`pointer-events-none absolute inset-0 ${
-                            isRtl
-                              ? 'bg-gradient-to-l from-black/45 via-black/15 to-transparent'
-                              : 'bg-gradient-to-r from-black/45 via-black/15 to-transparent'
+                            shadowOnRight
+                              ? 'bg-gradient-to-r from-black/60 via-black/30 to-black/10'
+                              : 'bg-gradient-to-l from-black/60 via-black/30 to-black/10'
                           }`}
                         />
-                      </div>
+                        </motion.div>
+                      )}
 
-                      {/* Turning leaf swinging around the binding edge */}
+                      {/* Moving top curled sheet with realistic trailing paper shadow & lip */}
                       <motion.div
-                        initial={{ rotateY: peelOut ? 0 : openAngle, opacity: peelOut ? 1 : 0.92 }}
+                        initial={{
+                          x: computeTopX(startP),
+                          rotateY: computeTopRotateY(startP),
+                        }}
                         animate={{
-                          rotateY: peelOut ? openAngle : 0,
-                          opacity: peelOut ? [1, 1, 0] : [0.92, 1, 1],
+                          x: computeTopX(endP),
+                          rotateY: computeTopRotateY(endP),
                         }}
-                        transition={{
-                          duration: SINGLE_FLIP_DURATION,
-                          ease: PAGE_FLIP_EASE,
-                          opacity: {
-                            duration: SINGLE_FLIP_DURATION,
-                            times: [0, 0.72, 1],
-                          },
-                        }}
+                        transition={
+                          isLiveDrag
+                            ? { duration: 0 }
+                            : { duration: animDur, ease: SINGLE_CURL_EASE }
+                        }
+                        className="absolute inset-0 z-10"
                         style={{
-                          position: 'absolute',
-                          inset: 0,
-                          transformOrigin: leafOrigin,
-                          backfaceVisibility: 'hidden',
-                          WebkitBackfaceVisibility: 'hidden',
-                          zIndex: 10,
-                          willChange: 'transform, opacity',
+                          transformOrigin: shadowOnRight
+                            ? 'left center'
+                            : 'right center',
+                          willChange: 'transform',
                         }}
-                        className="rounded-[4px] overflow-hidden shadow-[0_14px_38px_rgba(0,0,0,0.42)]"
                       >
-                        <BookSheetFace {...getPageProps(leafPageNum)} side="single" />
-                        <motion.div
+                        {/* Page body */}
+                        <div className="relative w-full h-full rounded-[4px] overflow-hidden bg-[#FCFBF8] shadow-[0_24px_60px_rgba(0,0,0,0.52)]">
+                          <BookSheetFace
+                            {...getPageProps(topSheetNum)}
+                            side="single"
+                          />
+                          {/* Subtle curved highlight / paper sheen along the curled moving edge */}
+                          <div
+                            aria-hidden="true"
+                            className={`pointer-events-none absolute inset-y-0 w-10 ${
+                              shadowOnRight
+                                ? 'right-0 bg-gradient-to-l from-black/[0.14] via-white/[0.12] to-transparent'
+                                : 'left-0 bg-gradient-to-r from-black/[0.14] via-white/[0.12] to-transparent'
+                            }`}
+                          />
+                          {/* Crisp paper edge thickness highlight */}
+                          <div
+                            aria-hidden="true"
+                            className={`pointer-events-none absolute inset-y-0 w-[2px] bg-[#E8E3D9] ${
+                              shadowOnRight ? 'right-0' : 'left-0'
+                            }`}
+                          />
+                        </div>
+
+                        {/* Deep floating drop shadow cast onto the revealed page underneath */}
+                        <div
                           aria-hidden="true"
-                          initial={{ opacity: peelOut ? 0 : 0.36 }}
-                          animate={{ opacity: peelOut ? 0.42 : 0 }}
-                          transition={{
-                            duration: SINGLE_FLIP_DURATION,
-                            ease: PAGE_FLIP_EASE,
-                          }}
-                          className={`pointer-events-none absolute inset-0 ${
-                            leafOrigin === 'left center'
-                              ? 'bg-gradient-to-r from-black/30 via-transparent to-black/25'
-                              : 'bg-gradient-to-l from-black/30 via-transparent to-black/25'
+                          className={`pointer-events-none absolute inset-y-[1px] w-9 ${
+                            shadowOnRight
+                              ? '-right-9 bg-gradient-to-r from-black/38 via-black/14 to-transparent'
+                              : '-left-9 bg-gradient-to-l from-black/38 via-black/14 to-transparent'
                           }`}
                         />
                       </motion.div>

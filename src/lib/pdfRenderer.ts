@@ -24,10 +24,13 @@ function encodeCanvasUnderLimit(
   const attempts: Array<{ scale: number; mime: 'image/webp' | 'image/jpeg'; quality: number }> = [
     { scale: 1.0, mime: 'image/webp', quality: 0.84 },
     { scale: 1.0, mime: 'image/jpeg', quality: 0.82 },
-    { scale: 0.85, mime: 'image/webp', quality: 0.76 },
+    { scale: 0.85, mime: 'image/webp', quality: 0.74 },
     { scale: 0.85, mime: 'image/jpeg', quality: 0.72 },
-    { scale: 0.7, mime: 'image/jpeg', quality: 0.65 },
-    { scale: 0.55, mime: 'image/jpeg', quality: 0.58 },
+    { scale: 0.7, mime: 'image/webp', quality: 0.66 },
+    { scale: 0.7, mime: 'image/jpeg', quality: 0.62 },
+    { scale: 0.55, mime: 'image/jpeg', quality: 0.56 },
+    { scale: 0.45, mime: 'image/jpeg', quality: 0.5 },
+    { scale: 0.36, mime: 'image/jpeg', quality: 0.46 },
   ];
 
   for (const attempt of attempts) {
@@ -161,8 +164,22 @@ export async function renderPdfFileToPages(
   onProgress?.(0, 1, 'PDFを解析しています...');
 
   const arrayBuffer = await file.arrayBuffer();
-  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-  const pdfDoc = await loadingTask.promise;
+  const loadingTask = pdfjsLib.getDocument({
+    data: arrayBuffer,
+    cMapUrl: '/pdfjs/cmaps/',
+    cMapPacked: true,
+    standardFontDataUrl: '/pdfjs/standard_fonts/',
+  });
+  let pdfDoc: Awaited<typeof loadingTask.promise>;
+  try {
+    pdfDoc = await loadingTask.promise;
+  } catch (err) {
+    const name = err && typeof err === 'object' && 'name' in err ? String(err.name) : '';
+    if (name === 'PasswordException') {
+      throw new Error('パスワード保護されたPDFはアップロードできません。解除してから選択してください。');
+    }
+    throw new Error('PDFを読み込めませんでした。ファイルが破損していないかご確認ください。');
+  }
 
   const pageCount = pdfDoc.numPages;
   if (pageCount < 1) {
@@ -189,12 +206,12 @@ export async function renderPdfFileToPages(
       const baseViewport = page.getViewport({ scale: 1 });
       const longestSide = Math.max(baseViewport.width, baseViewport.height, 1);
       const targetMaxDim = 1280;
-      const scale = Math.min(2.2, Math.max(1.0, targetMaxDim / longestSide));
+      const scale = Math.min(2.2, targetMaxDim / longestSide);
       const viewport = page.getViewport({ scale });
 
       const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(viewport.width));
-      canvas.height = Math.max(1, Math.round(viewport.height));
+      canvas.width = Math.max(1, Math.min(4096, Math.round(viewport.width)));
+      canvas.height = Math.max(1, Math.min(4096, Math.round(viewport.height)));
       const ctx = canvas.getContext('2d');
       if (!ctx) {
         throw new Error(`ページ ${pageNumber} の描画に失敗しました。`);
@@ -204,7 +221,6 @@ export async function renderPdfFileToPages(
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       await page.render({
-        canvasContext: ctx,
         canvas,
         viewport,
       }).promise;

@@ -54,6 +54,32 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function formatUploadError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : String(err ?? '');
+  if (!raw) return fallback;
+
+  let detail = raw;
+  try {
+    const parsed = JSON.parse(raw) as { error?: string };
+    if (typeof parsed?.error === 'string' && parsed.error.trim()) {
+      detail = parsed.error;
+    }
+  } catch {
+    // Plain error message
+  }
+
+  if (detail.includes('Missing or insufficient permissions') || detail.includes('PERMISSION_DENIED')) {
+    return '保存権限エラーが発生しました。管理者アカウントで再ログインしてからお試しください。';
+  }
+  if (detail.includes('Quota exceeded')) {
+    return '本日のデータベース書き込み上限に達しました。時間をおいて再度お試しください。';
+  }
+  if (detail.includes('exceeds the maximum allowed size')) {
+    return 'ページ画像のデータサイズが上限を超えました。少し軽いPDFでお試しください。';
+  }
+  return detail;
+}
+
 export function AdminDigitalBooksManager({
   books,
   authorId,
@@ -162,7 +188,7 @@ export function AdminDigitalBooksManager({
       setCoverIsAuto(false);
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : '表紙画像のアップロードに失敗しました。',
+        formatUploadError(err, '表紙画像のアップロードに失敗しました。'),
       );
     } finally {
       setUploadingCover(false);
@@ -280,9 +306,10 @@ export function AdminDigitalBooksManager({
       resetForm();
     } catch (err) {
       setFormError(
-        err instanceof Error
-          ? err.message
-          : '保存中にエラーが発生しました。PDFサイズや通信状況をご確認ください。',
+        formatUploadError(
+          err,
+          '保存中にエラーが発生しました。PDFサイズや通信状況をご確認ください。',
+        ),
       );
       setProgress(null);
     } finally {

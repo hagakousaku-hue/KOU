@@ -93,7 +93,23 @@ function AdminShell() {
   const [isLoadingAdmin, setIsLoadingAdmin] = useState(false);
 
   const [route, setRoute] = useState<AdminRoute>({ view: 'studio' });
-  const [studioTab, setStudioTab] = useState<AdminStudioTab>('articles');
+  const [studioTab, setStudioTab] = useState<AdminStudioTab>(() => {
+    try {
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (
+        tabParam === 'books' ||
+        tabParam === 'stocks' ||
+        tabParam === 'notifications' ||
+        tabParam === 'assistant' ||
+        tabParam === 'profile'
+      ) {
+        return tabParam;
+      }
+    } catch {
+      // Ignore URL parse error
+    }
+    return 'articles';
+  });
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [isSavingEditor, setIsSavingEditor] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -558,7 +574,7 @@ function AdminShell() {
 
           <nav
             aria-label="スタジオメニュー"
-            className="flex items-center gap-3 sm:gap-6 text-xs sm:text-sm font-medium text-stone-600 dark:text-stone-400"
+            className="flex items-center gap-3 sm:gap-6 text-xs sm:text-sm font-medium text-stone-600 dark:text-stone-400 min-w-0 overflow-x-auto"
           >
             <button
               type="button"
@@ -596,7 +612,7 @@ function AdminShell() {
                     setStudioTab('books');
                     setRoute({ view: 'studio' });
                   }}
-                  className={`hidden sm:inline whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`whitespace-nowrap shrink-0 cursor-pointer ${
                     route.view === 'studio' && studioTab === 'books'
                       ? 'text-[#161614] dark:text-[#F2F0EB]'
                       : 'hover:text-[#161614] dark:hover:text-[#F2F0EB]'

@@ -30,6 +30,47 @@ export default defineConfig(() => {
         },
       },
       {
+        name: 'serve-and-copy-pdfjs-assets',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const distPdfjsDir = path.resolve(ROOT_DIR, 'dist/pdfjs');
+          const cmapsSrc = path.resolve(ROOT_DIR, 'node_modules/pdfjs-dist/cmaps');
+          const fontsSrc = path.resolve(ROOT_DIR, 'node_modules/pdfjs-dist/standard_fonts');
+          if (fs.existsSync(cmapsSrc)) {
+            fs.cpSync(cmapsSrc, path.join(distPdfjsDir, 'cmaps'), {recursive: true, force: true});
+          }
+          if (fs.existsSync(fontsSrc)) {
+            fs.cpSync(fontsSrc, path.join(distPdfjsDir, 'standard_fonts'), {recursive: true, force: true});
+          }
+        },
+        configureServer(server) {
+          server.middlewares.use('/pdfjs', (req, res, next) => {
+            const rel = (req.url || '').split('?')[0].replace(/^\/+/, '');
+            if (!rel.startsWith('cmaps/') && !rel.startsWith('standard_fonts/')) {
+              next();
+              return;
+            }
+            const safePath = path.resolve(ROOT_DIR, 'node_modules/pdfjs-dist', rel);
+            const allowedRoot = path.resolve(ROOT_DIR, 'node_modules/pdfjs-dist');
+            if (!safePath.startsWith(allowedRoot + path.sep) || !fs.existsSync(safePath)) {
+              next();
+              return;
+            }
+            const ext = path.extname(safePath).toLowerCase();
+            const mime =
+              ext === '.bcmap'
+                ? 'application/octet-stream'
+                : ext === '.ttf'
+                  ? 'font/ttf'
+                  : 'application/octet-stream';
+            res.setHeader('Content-Type', mime);
+            fs.createReadStream(safePath).pipe(res);
+          });
+        },
+      },
+      {
         name: 'redirect-admin-trailing-slash',
         configureServer(server) {
           server.middlewares.use((req, res, next) => {

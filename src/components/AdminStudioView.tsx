@@ -512,6 +512,15 @@ export function AdminStudioView({
 
           <button
             type="button"
+            onClick={() => setStudioTab('books')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg border border-[#1E40AF]/35 dark:border-[#93C5FD]/40 bg-white dark:bg-[#181816] text-[#1E40AF] dark:text-[#93C5FD] hover:bg-[#1E40AF]/5 dark:hover:bg-[#93C5FD]/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Upload className="w-4 h-4" />
+            <span>本をアップロード</span>
+          </button>
+
+          <button
+            type="button"
             disabled={togglingPause}
             onClick={handleTogglePause}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 ${

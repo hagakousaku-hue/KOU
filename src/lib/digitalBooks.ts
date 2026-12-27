@@ -146,20 +146,51 @@ async function savePagesToSubcollection(
   pages: RenderedPdfPage[],
   authorId: string,
   onProgress?: (saved: number, total: number) => void,
+  existingPageCount = 0,
 ): Promise<void> {
   for (let i = 0; i < pages.length; i += 1) {
     const page = pages[i];
     const pageId = makeBookPageId(page.pageNumber);
+    const pageRef = doc(db, BOOKS_COLLECTION, bookId, PAGES_SUBCOLLECTION, pageId);
     const path = `${BOOKS_COLLECTION}/${bookId}/${PAGES_SUBCOLLECTION}/${pageId}`;
+    const shouldTryUpdate = page.pageNumber <= existingPageCount;
     try {
-      await setDoc(doc(db, BOOKS_COLLECTION, bookId, PAGES_SUBCOLLECTION, pageId), {
-        pageNumber: page.pageNumber,
-        dataUrl: page.dataUrl,
-        width: page.width,
-        height: page.height,
-        authorId,
-        createdAt: serverTimestamp(),
-      });
+      if (shouldTryUpdate) {
+        try {
+          await updateDoc(pageRef, {
+            pageNumber: page.pageNumber,
+            dataUrl: page.dataUrl,
+            width: page.width,
+            height: page.height,
+          });
+        } catch (updateErr) {
+          const code =
+            updateErr && typeof updateErr === 'object' && 'code' in updateErr
+              ? String(updateErr.code)
+              : '';
+          if (code === 'not-found') {
+            await setDoc(pageRef, {
+              pageNumber: page.pageNumber,
+              dataUrl: page.dataUrl,
+              width: page.width,
+              height: page.height,
+              authorId,
+              createdAt: serverTimestamp(),
+            });
+          } else {
+            throw updateErr;
+          }
+        }
+      } else {
+        await setDoc(pageRef, {
+          pageNumber: page.pageNumber,
+          dataUrl: page.dataUrl,
+          width: page.width,
+          height: page.height,
+          authorId,
+          createdAt: serverTimestamp(),
+        });
+      }
       pageMemoryCache.set(getCacheKey(bookId, page.pageNumber), {
         id: pageId,
         pageNumber: page.pageNumber,
@@ -169,7 +200,11 @@ async function savePagesToSubcollection(
       });
       onProgress?.(i + 1, pages.length);
     } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, path);
+      handleFirestoreError(
+        error,
+        shouldTryUpdate ? OperationType.UPDATE : OperationType.CREATE,
+        path,
+      );
     }
   }
 }
@@ -257,8 +292,14 @@ export async function replaceDigitalBookPages(
   const bookPath = `${BOOKS_COLLECTION}/${bookId}`;
   const sanitized = sanitizeDigitalBookMeta(input);
 
-  // Overwrite pages 1..newCount
-  await savePagesToSubcollection(bookId, pages, authorId, onProgress);
+  // Overwrite pages 1..newCount (updateDoc for existing pages to keep createdAt/authorId immutable)
+  await savePagesToSubcollection(
+    bookId,
+    pages,
+    authorId,
+    onProgress,
+    previousPageCount,
+  );
 
   // Delete leftover trailing pages if the new PDF is shorter
   if (previousPageCount > pages.length) {
