@@ -6,6 +6,7 @@ import {
   Bell,
   Bookmark,
   BookOpen,
+  Calendar,
   Check,
   Copy,
   ExternalLink,
@@ -88,6 +89,7 @@ interface AdminStudioViewProps {
   onPreviewArticle: (articleId: string) => void;
   onToggleStatus: (article: Article) => Promise<void>;
   onToggleFeatured: (article: Article) => Promise<void>;
+  onToggleMonthly: (article: Article) => Promise<void>;
   onDuplicateArticle: (article: Article) => Promise<void>;
   onDeleteArticle: (articleId: string) => Promise<void>;
   onSeedStarters: () => Promise<void>;
@@ -154,6 +156,7 @@ export function AdminStudioView({
   onPreviewArticle,
   onToggleStatus,
   onToggleFeatured,
+  onToggleMonthly,
   onDuplicateArticle,
   onDeleteArticle,
   onSeedStarters,
@@ -2036,8 +2039,12 @@ export function AdminStudioView({
                               >
                                 {article.status === 'published' ? '公開中' : '下書き'}
                               </span>
-                              <span aria-hidden="true">·</span>
-                              <span>{article.category}</span>
+                              {article.category && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span>{article.category}</span>
+                                </>
+                              )}
                               <span aria-hidden="true">·</span>
                               <span className="font-mono-tabular">{article.publishedAt}</span>
                               <span aria-hidden="true">·</span>
@@ -2054,6 +2061,14 @@ export function AdminStudioView({
                                   <span aria-hidden="true">·</span>
                                   <span className="font-semibold text-[#1E40AF] dark:text-[#93C5FD]">
                                     ピックアップ
+                                  </span>
+                                </>
+                              )}
+                              {article.isMonthly && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-semibold text-stone-700 dark:text-stone-200">
+                                    月刊
                                   </span>
                                 </>
                               )}
@@ -2100,6 +2115,25 @@ export function AdminStudioView({
                               }`}
                             />
                             <span>注目</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => onToggleMonthly(article)}
+                            title={
+                              article.isMonthly
+                                ? '月刊スペースから外す'
+                                : '月刊スペースに掲載する'
+                            }
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
+                              article.isMonthly
+                                ? 'border-stone-800 bg-stone-900 text-white dark:border-stone-200 dark:bg-stone-100 dark:text-stone-900'
+                                : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+                            }`}
+                          >
+                            <Calendar className="w-3.5 h-3.5" />
+                            <span>月刊</span>
                           </button>
 
                           <button

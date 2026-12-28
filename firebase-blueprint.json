@@ -32,8 +32,8 @@
         },
         "category": {
           "type": "string",
-          "description": "Primary editorial category.",
-          "enum": ["Apple製品", "ガジェット", "AI活用", "その他"]
+          "description": "Primary editorial category. May be empty string when isMonthly is true.",
+          "enum": ["Apple製品", "ガジェット", "AI活用", "その他", ""]
         },
         "coverImage": {
           "type": "string",
@@ -53,6 +53,10 @@
         "isFeatured": {
           "type": "boolean",
           "description": "Whether this article is pinned as the lead story on the home page."
+        },
+        "isMonthly": {
+          "type": "boolean",
+          "description": "Whether this article is displayed in the Monthly space below Digital Books."
         },
         "requiresLogin": {
           "type": "boolean",

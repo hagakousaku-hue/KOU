@@ -20,6 +20,7 @@ import {
   ARTICLE_LIMITS,
   type Article,
   type ArticleCategory,
+  type ArticleCategoryValue,
   type ArticleCitation,
   type ArticleFormInput,
   type ArticleSpec,
@@ -103,7 +104,10 @@ function sanitizeCitations(citations?: ArticleCitation[]): ArticleCitation[] {
   return cleaned;
 }
 
-function sanitizeCategory(cat: string): ArticleCategory {
+function sanitizeCategory(cat: string, isMonthly = false): ArticleCategoryValue {
+  if (isMonthly && cat.trim() === '') {
+    return '';
+  }
   if (cat === 'デスク環境') {
     return 'その他';
   }
@@ -130,17 +134,19 @@ export function sanitizeArticlePayload(input: ArticleFormInput) {
       180,
     ) ||
     title;
+  const isMonthly = Boolean(input.isMonthly);
 
   return {
     title,
     slug,
     excerpt,
     content,
-    category: sanitizeCategory(input.category),
+    category: sanitizeCategory(input.category, isMonthly),
     coverImage: clampString(input.coverImage, ARTICLE_LIMITS.coverImageMax),
     coverCaption: clampString(input.coverCaption, ARTICLE_LIMITS.coverCaptionMax),
     status: sanitizeStatus(input.status),
     isFeatured: Boolean(input.isFeatured),
+    isMonthly,
     readingMinutes: calculateReadingMinutes(content),
     tags: sanitizeTags(input.tags),
     specs: sanitizeSpecs(input.specs),
@@ -161,11 +167,12 @@ function mapDocToArticle(id: string, data: DocumentData): Article {
     slug: String(data.slug ?? id),
     excerpt: String(data.excerpt ?? ''),
     content: String(data.content ?? ''),
-    category: sanitizeCategory(String(data.category ?? 'ガジェット')),
+    category: sanitizeCategory(String(data.category ?? 'ガジェット'), Boolean(data.isMonthly)),
     coverImage: String(data.coverImage ?? ''),
     coverCaption: String(data.coverCaption ?? ''),
     status: sanitizeStatus(String(data.status ?? 'draft')),
     isFeatured: Boolean(data.isFeatured),
+    isMonthly: Boolean(data.isMonthly),
     readingMinutes: Number(data.readingMinutes ?? 3),
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
     specs: Array.isArray(data.specs)
@@ -313,6 +320,26 @@ export async function toggleArticleFeatured(
   }
 }
 
+export async function toggleArticleMonthly(
+  articleId: string,
+  isMonthly: boolean,
+  currentCategory: ArticleCategoryValue = 'その他',
+): Promise<void> {
+  const path = `${ARTICLES_COLLECTION}/${articleId}`;
+  try {
+    const payload: Record<string, unknown> = {
+      isMonthly,
+      updatedAt: serverTimestamp(),
+    };
+    if (!isMonthly && !currentCategory) {
+      payload.category = 'その他';
+    }
+    await updateDoc(doc(db, ARTICLES_COLLECTION, articleId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function duplicateArticle(
   source: Article,
   authorId: string,
@@ -328,6 +355,7 @@ export async function duplicateArticle(
       coverCaption: source.coverCaption,
       status: 'draft',
       isFeatured: false,
+      isMonthly: false,
       tags: source.tags,
       specs: source.specs,
       citations: source.citations ?? [],
@@ -365,6 +393,7 @@ export async function seedStarterArticles(
         coverCaption: starter.coverCaption,
         status: starter.status,
         isFeatured: starter.isFeatured,
+        isMonthly: Boolean(starter.isMonthly),
         tags: starter.tags,
         specs: starter.specs,
         citations: starter.citations ?? [],

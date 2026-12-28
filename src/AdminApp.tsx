@@ -19,6 +19,7 @@ import {
   fetchAllArticlesAdmin,
   seedStarterArticles,
   toggleArticleFeatured,
+  toggleArticleMonthly,
   toggleArticleStatus,
   updateArticle,
 } from './lib/articles';
@@ -309,6 +310,26 @@ function AdminShell() {
         );
       } else {
         showToast('注目設定を解除しました。');
+      }
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleToggleMonthly = async (article: Article) => {
+    setActionBusyId(article.id);
+    try {
+      const nextMonthly = !article.isMonthly;
+      await toggleArticleMonthly(article.id, nextMonthly, article.category);
+      await refreshAdminData();
+      if (nextMonthly) {
+        showToast(
+          article.status === 'published'
+            ? '月刊記事に設定しました。ホーム画面の月刊スペースに表示されます。'
+            : '月刊記事に設定しました（公開するとホーム画面の月刊スペースに表示されます）。',
+        );
+      } else {
+        showToast('月刊設定を解除しました。');
       }
     } finally {
       setActionBusyId(null);
@@ -692,6 +713,7 @@ function AdminShell() {
             onPreviewArticle={(id) => setRoute({ view: 'preview', articleId: id })}
             onToggleStatus={handleToggleStatus}
             onToggleFeatured={handleToggleFeatured}
+            onToggleMonthly={handleToggleMonthly}
             onDuplicateArticle={handleDuplicate}
             onDeleteArticle={handleDelete}
             onSeedStarters={handleSeedStarters}
@@ -745,7 +767,7 @@ function AdminShell() {
             <Header
               siteName={siteSettings.siteName}
               logoSrc={siteSettings.headerLogoImage}
-              activeCategory={previewArticle.category}
+              activeCategory={previewArticle.category || 'すべて'}
               route={{ view: 'article', articleId: previewArticle.id }}
               isSearchOpen={false}
               onSelectCategory={() =>

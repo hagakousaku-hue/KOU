@@ -80,7 +80,7 @@ service cloud.firestore {
         'publishedAt', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
         'title', 'slug', 'excerpt', 'content', 'category',
-        'coverImage', 'coverCaption', 'status', 'isFeatured', 'requiresLogin',
+        'coverImage', 'coverCaption', 'status', 'isFeatured', 'isMonthly', 'requiresLogin',
         'readingMinutes', 'tags', 'specs', 'citations', 'authorId', 'authorName',
         'publishedAt', 'createdAt', 'updatedAt'
       ]) &&
@@ -88,11 +88,15 @@ service cloud.firestore {
       data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 160 && data.slug.matches('^[a-zA-Z0-9_\\-]+$') &&
       data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 400 &&
       data.content is string && data.content.size() >= 1 && data.content.size() <= 60000 &&
-      data.category in ['Apple製品', 'ガジェット', 'AI活用', 'その他'] &&
+      (
+        data.category in ['Apple製品', 'ガジェット', 'AI活用', 'その他'] ||
+        (('isMonthly' in data) && data.isMonthly == true && data.category == '')
+      ) &&
       data.coverImage is string && data.coverImage.size() <= 1000 &&
       data.coverCaption is string && data.coverCaption.size() <= 240 &&
       data.status in ['draft', 'published'] &&
       data.isFeatured is bool &&
+      (!('isMonthly' in data) || data.isMonthly is bool) &&
       (!('requiresLogin' in data) || data.requiresLogin is bool) &&
       data.readingMinutes is int && data.readingMinutes >= 1 && data.readingMinutes <= 120 &&
       isValidTagList(data.tags) &&
@@ -404,7 +408,7 @@ service cloud.firestore {
           // Action: Edit full article details
           incoming().diff(existing()).affectedKeys().hasOnly([
             'title', 'slug', 'excerpt', 'content', 'category',
-            'coverImage', 'coverCaption', 'status', 'isFeatured', 'requiresLogin',
+            'coverImage', 'coverCaption', 'status', 'isFeatured', 'isMonthly', 'requiresLogin',
             'readingMinutes', 'tags', 'specs', 'citations', 'authorName',
             'publishedAt', 'updatedAt'
           ]) ||
@@ -412,6 +416,9 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'publishedAt', 'updatedAt']) ||
           // Action: Toggle featured status
           incoming().diff(existing()).affectedKeys().hasOnly(['isFeatured', 'updatedAt']) ||
+          // Action: Toggle monthly status
+          incoming().diff(existing()).affectedKeys().hasOnly(['isMonthly', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['isMonthly', 'category', 'updatedAt']) ||
           // Action: Toggle member-only login requirement
           incoming().diff(existing()).affectedKeys().hasOnly(['requiresLogin', 'updatedAt'])
         );

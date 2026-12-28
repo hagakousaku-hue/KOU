@@ -163,13 +163,19 @@ export function ArticleDetailView({
           <article className="lg:col-span-8 rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#181816] p-4 sm:p-10 min-w-0">
             <header>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
-                <button
-                  type="button"
-                  onClick={() => onSelectCategory(article.category)}
-                  className="font-semibold text-[#1E40AF] dark:text-[#93C5FD] hover:underline cursor-pointer"
-                >
-                  {article.category}
-                </button>
+                {article.category ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectCategory(article.category as ArticleCategory)}
+                    className="font-semibold text-[#1E40AF] dark:text-[#93C5FD] hover:underline cursor-pointer"
+                  >
+                    {article.category}
+                  </button>
+                ) : (
+                  <span className="font-semibold text-[#1E40AF] dark:text-[#93C5FD]">
+                    {article.isMonthly ? '月刊' : 'その他'}
+                  </span>
+                )}
                 <span aria-hidden="true">·</span>
                 <span className="font-mono-tabular">{article.publishedAt}</span>
                 <span aria-hidden="true">·</span>
@@ -371,7 +377,7 @@ export function ArticleDetailView({
                       </button>
                       <div className="min-w-0 flex-1 sm:mt-2.5">
                         <p className="text-[11px] font-mono-tabular text-stone-500 dark:text-stone-400">
-                          {item.category} · {item.publishedAt}
+                          {item.category || (item.isMonthly ? '月刊' : 'その他')} · {item.publishedAt}
                         </p>
                         <h3 className="text-sm font-bold leading-snug mt-1 text-[#161614] dark:text-[#F2F0EB]">
                           <button
@@ -396,7 +402,7 @@ export function ArticleDetailView({
             <BlogSidebar
               settings={settings}
               articles={allArticles}
-              activeCategory={article.category}
+              activeCategory={article.category || 'すべて'}
               tocHeadings={tocHeadings}
               onSelectCategory={onSelectCategory}
               onOpenArticle={onOpenArticle}

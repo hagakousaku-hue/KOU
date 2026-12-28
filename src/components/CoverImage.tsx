@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Laptop, Cpu, Sparkles, Monitor } from 'lucide-react';
+import { Laptop, Cpu, Sparkles, Monitor, Calendar } from 'lucide-react';
 import { useResolvedMediaSrc } from '../lib/media';
-import type { ArticleCategory } from '../types/blog';
+import type { ArticleCategoryValue } from '../types/blog';
 
 interface CoverImageProps {
   src: string;
   alt: string;
-  category: ArticleCategory;
+  category: ArticleCategoryValue;
   className?: string;
   fit?: 'contain' | 'cover';
   priority?: boolean;
@@ -31,13 +31,15 @@ export function CoverImage({
   const showFallback = !src || (!isLoading && (!resolvedSrc || hasError || mediaError));
 
   const CategoryIcon =
-    category === 'Apple製品'
-      ? Laptop
-      : category === 'AI活用'
-        ? Sparkles
-        : category === 'その他'
-          ? Monitor
-          : Cpu;
+    category === ''
+      ? Calendar
+      : category === 'Apple製品'
+        ? Laptop
+        : category === 'AI活用'
+          ? Sparkles
+          : category === 'その他'
+            ? Monitor
+            : Cpu;
 
   if (showFallback) {
     return (

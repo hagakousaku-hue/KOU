@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, Clock, ExternalLink, Folder, Search, X, Youtube } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { BookOpen, Calendar, ChevronLeft, ChevronRight, Clock, ExternalLink, Folder, Search, X, Youtube } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   extractYouTubeVideoId,
@@ -14,7 +14,6 @@ import type {
 } from '../types/blog';
 import { BrandLogoLoader } from './BrandLogoLoader';
 import { CoverImage } from './CoverImage';
-import { EditorialHeroChoreography } from './EditorialHeroChoreography';
 import { HomeFaqAccordion } from './HomeFaqAccordion';
 import { LikeButton } from './LikeButton';
 import {
@@ -117,6 +116,95 @@ export function StorefrontView({
     return articles.filter((a) => a.category === activeCategory);
   }, [articles, activeCategory]);
 
+  const monthlyArticles = useMemo(
+    () => articles.filter((a) => Boolean(a.isMonthly)),
+    [articles],
+  );
+
+  const renderMonthlyCard = (article: Article, isDuplicate = false) => (
+    <EditorialPointerCard
+      className={
+        monthlyArticles.length >= 4
+          ? 'group w-[268px] sm:w-[310px] shrink-0 pr-6 sm:pr-7'
+          : 'group'
+      }
+    >
+      <div aria-hidden={isDuplicate ? true : undefined}>
+        <div className="relative">
+          <button
+            type="button"
+            tabIndex={isDuplicate ? -1 : undefined}
+            onClick={() => onOpenArticle(article.id)}
+            className="relative block w-full aspect-video overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800/60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
+          >
+            <EditorialParallaxFrame>
+              <CoverImage
+                src={article.coverImage}
+                alt={article.title}
+                category={article.category}
+              />
+            </EditorialParallaxFrame>
+          </button>
+
+          <EditorialFloatBadge className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium bg-[#161614]/82 text-[#F8F7F4]">
+            <Calendar className="w-3 h-3 shrink-0" />
+            <span>月刊</span>
+          </EditorialFloatBadge>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400">
+          <span className="inline-flex items-center gap-1 font-medium text-[#1E40AF] dark:text-[#93C5FD]">
+            {article.category ? (
+              <>
+                <Folder className="w-3 h-3" />
+                <span>{article.category}</span>
+              </>
+            ) : (
+              <>
+                <Calendar className="w-3 h-3" />
+                <span>月刊</span>
+              </>
+            )}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1 font-mono-tabular text-stone-400 dark:text-stone-500">
+            <Clock className="w-3.5 h-3.5" />
+            <span>{article.publishedAt}</span>
+          </span>
+          {onToggleLike && !isDuplicate && (
+            <>
+              <span aria-hidden="true">·</span>
+              <LikeButton
+                count={likeCounts[article.id] ?? 0}
+                isLiked={likedIds.includes(article.id)}
+                isBusy={Boolean(likeBusyIds[article.id])}
+                onToggle={() => onToggleLike(article.id)}
+                variant="inline"
+              />
+            </>
+          )}
+        </div>
+
+        <h3 className="text-base font-bold leading-snug mt-1.5 text-[#222222] dark:text-[#F2F0EB] line-clamp-2">
+          <button
+            type="button"
+            tabIndex={isDuplicate ? -1 : undefined}
+            onClick={() => onOpenArticle(article.id)}
+            className="text-left hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors cursor-pointer"
+          >
+            {article.title}
+          </button>
+        </h3>
+
+        {article.excerpt && (
+          <p className="mt-2 text-xs text-stone-500 dark:text-stone-400 leading-relaxed line-clamp-2">
+            {article.excerpt}
+          </p>
+        )}
+      </div>
+    </EditorialPointerCard>
+  );
+
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return articles;
@@ -125,6 +213,7 @@ export function StorefrontView({
         a.title.toLowerCase().includes(q) ||
         a.excerpt.toLowerCase().includes(q) ||
         a.category.toLowerCase().includes(q) ||
+        (a.isMonthly && '月刊'.includes(q)) ||
         a.tags.some((t) => t.toLowerCase().includes(q)),
     );
   }, [articles, searchQuery]);
@@ -281,8 +370,17 @@ export function StorefrontView({
                 </button>
                 <div className="mt-3 flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
                   <span className="inline-flex items-center gap-1 font-medium text-[#1E40AF] dark:text-[#93C5FD]">
-                    <Folder className="w-3 h-3" />
-                    <span>{article.category}</span>
+                    {article.category ? (
+                      <>
+                        <Folder className="w-3 h-3" />
+                        <span>{article.category}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Calendar className="w-3 h-3" />
+                        <span>{article.isMonthly ? '月刊' : 'その他'}</span>
+                      </>
+                    )}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 font-mono-tabular text-stone-400">
@@ -360,8 +458,17 @@ export function StorefrontView({
 
                 <div className="mt-3 flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
                   <span className="inline-flex items-center gap-1 font-medium text-[#1E40AF] dark:text-[#93C5FD]">
-                    <Folder className="w-3 h-3" />
-                    <span>{article.category}</span>
+                    {article.category ? (
+                      <>
+                        <Folder className="w-3 h-3" />
+                        <span>{article.category}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Calendar className="w-3 h-3" />
+                        <span>{article.isMonthly ? '月刊' : 'その他'}</span>
+                      </>
+                    )}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 font-mono-tabular text-stone-400 dark:text-stone-500">
@@ -403,24 +510,11 @@ export function StorefrontView({
     );
   }
 
-  // Home View: Choreographed 3D Card Showcase + "New | Popular" layout + clean Q&A
+  // Home View: Clean flat editorial "New | Popular" layout + YouTube + Digital Books + Q&A
   return (
-    <>
-      <EditorialHeroChoreography
-        articles={articles}
-        digitalBooks={digitalBooks}
-        onOpenArticle={onOpenArticle}
-        onOpenDigitalBook={onOpenDigitalBook}
-        onExploreClick={() => {
-          document
-            .getElementById('new-popular')
-            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }}
-      />
-
-      <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-10 sm:pt-14 pb-14 sm:pb-20">
-        {leadArticle ? (
-          <section id="new-popular" aria-label="新着・人気記事" className="scroll-mt-20">
+    <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-14 sm:pb-20">
+      {leadArticle ? (
+        <section id="new-popular" aria-label="新着・人気記事" className="scroll-mt-20">
           <div className="text-center mb-7 sm:mb-10">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#222222] dark:text-[#F2F0EB]">
               New <span className="font-normal text-stone-400 mx-1">|</span> Popular
@@ -465,8 +559,17 @@ export function StorefrontView({
 
                 <div className="mt-3.5 flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
                   <span className="inline-flex items-center gap-1 font-medium text-[#1E40AF] dark:text-[#93C5FD]">
-                    <Folder className="w-3 h-3" />
-                    <span>{leadArticle.category}</span>
+                    {leadArticle.category ? (
+                      <>
+                        <Folder className="w-3 h-3" />
+                        <span>{leadArticle.category}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Calendar className="w-3 h-3" />
+                        <span>{leadArticle.isMonthly ? '月刊' : 'その他'}</span>
+                      </>
+                    )}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 font-mono-tabular text-stone-400 dark:text-stone-500">
@@ -570,7 +673,7 @@ export function StorefrontView({
                       tiltRange={6.5}
                       className="flex items-start gap-3 sm:gap-4 group"
                     >
-                      <div className="relative w-32 sm:w-48 shrink-0" style={{ transformStyle: 'preserve-3d' }}>
+                      <div className="relative w-32 sm:w-48 shrink-0">
                         <button
                           type="button"
                           onClick={() => onOpenArticle(article.id)}
@@ -588,8 +691,17 @@ export function StorefrontView({
                           depth={20}
                           className="absolute top-0 left-0 inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-medium tracking-wide bg-[#161614]/82 text-[#F8F7F4] dark:bg-[#111110]/86 dark:text-[#F2F0EB] shadow-sm"
                         >
-                          <Folder className="w-2.5 h-2.5 shrink-0" />
-                          <span>{article.category}</span>
+                          {article.category ? (
+                            <>
+                              <Folder className="w-2.5 h-2.5 shrink-0" />
+                              <span>{article.category}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Calendar className="w-2.5 h-2.5 shrink-0" />
+                              <span>{article.isMonthly ? '月刊' : 'その他'}</span>
+                            </>
+                          )}
                         </EditorialFloatBadge>
                       </div>
 
@@ -869,45 +981,12 @@ export function StorefrontView({
               }
             >
               {digitalBooks.map((book) => (
-                <EditorialPointerCard
-                  key={book.id}
-                  className="group"
-                  parallaxRange={14}
-                  tiltRange={8.5}
-                >
-                  {/* Bold Standing Physical 3D Hardcover Book Volume (preserves exact 16:9 cover footprint) */}
-                  <div
-                    className={`relative transition-transform duration-300 ease-out [transform:perspective(1000px)_rotateY(0deg)_rotateX(0deg)] ${
-                      book.readingDirection === 'rtl'
-                        ? 'sm:[transform:perspective(1000px)_rotateY(10deg)_rotateX(3deg)] sm:group-hover:[transform:perspective(1000px)_rotateY(2deg)_rotateX(0deg)_translateZ(20px)]'
-                        : 'sm:[transform:perspective(1000px)_rotateY(-10deg)_rotateX(3deg)] sm:group-hover:[transform:perspective(1000px)_rotateY(-2deg)_rotateX(0deg)_translateZ(20px)]'
-                    }`}
-                    style={{ transformStyle: 'preserve-3d' }}
-                  >
-                    {/* Side stacked paper block thickness */}
-                    <div
-                      aria-hidden="true"
-                      className={`pointer-events-none absolute inset-y-[3px] w-[10px] transition-all duration-300 ${
-                        book.readingDirection === 'rtl'
-                          ? '-left-[10px] rounded-l-[2px] bg-[repeating-linear-gradient(to_right,#C8C2B6_0px,#C8C2B6_1px,#F4F1EB_1px,#F4F1EB_2px)] dark:bg-[repeating-linear-gradient(to_right,#2A2824_0px,#2A2824_1px,#5A564F_1px,#5A564F_2px)] shadow-[inset_-2px_0_4px_rgba(0,0,0,0.16)]'
-                          : '-right-[10px] rounded-r-[2px] bg-[repeating-linear-gradient(to_left,#C8C2B6_0px,#C8C2B6_1px,#F4F1EB_1px,#F4F1EB_2px)] dark:bg-[repeating-linear-gradient(to_left,#2A2824_0px,#2A2824_1px,#5A564F_1px,#5A564F_2px)] shadow-[inset_2px_0_4px_rgba(0,0,0,0.16)]'
-                      }`}
-                    />
-                    {/* Bottom stacked paper block thickness */}
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-[3px] -bottom-[7px] h-[7px] rounded-b-[2px] bg-[repeating-linear-gradient(to_top,#C2BCB0_0px,#C2BCB0_1px,#EFECE4_1px,#EFECE4_2px)] dark:bg-[repeating-linear-gradient(to_top,#24221E_0px,#24221E_1px,#4D4943_1px,#4D4943_2px)] opacity-95"
-                    />
-                    {/* Lightweight radial-gradient desk cast shadow (no GPU blur pass) */}
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -inset-x-2 -bottom-4 h-7 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.28)_0%,rgba(0,0,0,0.09)_50%,transparent_75%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.62)_0%,rgba(0,0,0,0.2)_50%,transparent_75%)] transition-transform duration-200 group-hover:scale-[1.05] group-hover:translate-y-1"
-                    />
-
+                <EditorialPointerCard key={book.id} className="group">
+                  <div className="relative">
                     <button
                       type="button"
                       onClick={() => onOpenDigitalBook?.(book)}
-                      className="relative block w-full aspect-video overflow-hidden rounded-[3px] bg-stone-100 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-700/75 shadow-[0_18px_34px_-14px_rgba(22,22,20,0.34)] dark:shadow-[0_22px_40px_-14px_rgba(0,0,0,0.78)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
+                      className="relative block w-full aspect-video overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800/60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
                     >
                       <EditorialParallaxFrame>
                         <CoverImage
@@ -916,21 +995,9 @@ export function StorefrontView({
                           category={book.category}
                         />
                       </EditorialParallaxFrame>
-                      {/* Pronounced hardcover spine crease */}
-                      <div
-                        aria-hidden="true"
-                        className={`pointer-events-none absolute inset-y-0 w-7 ${
-                          book.readingDirection === 'rtl'
-                            ? 'right-0 bg-gradient-to-l from-black/[0.28] via-white/[0.16] to-transparent'
-                            : 'left-0 bg-gradient-to-r from-black/[0.28] via-white/[0.16] to-transparent'
-                        }`}
-                      />
                     </button>
 
-                    <EditorialFloatBadge
-                      depth={24}
-                      className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium bg-[#161614]/86 text-[#F8F7F4] shadow-md"
-                    >
+                    <EditorialFloatBadge className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium bg-[#161614]/82 text-[#F8F7F4]">
                       <BookOpen className="w-3 h-3 shrink-0" />
                       <span className="font-mono-tabular">{book.pageCount}P</span>
                     </EditorialFloatBadge>
@@ -975,9 +1042,93 @@ export function StorefrontView({
       )}
 
       <EditorialDepthReveal>
+        <section
+          aria-label="月刊スペース"
+          className="mt-12 pt-10 sm:mt-16 sm:pt-14 border-t border-stone-200/70 dark:border-stone-800/70"
+        >
+          <div className="text-center mb-7 sm:mb-10">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#222222] dark:text-[#F2F0EB]">
+              Monthly
+            </h2>
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+              月刊スペース
+            </p>
+            <div
+              aria-hidden="true"
+              className="w-8 h-px bg-stone-400 dark:bg-stone-600 mx-auto mt-3.5"
+            />
+          </div>
+
+          {monthlyArticles.length === 0 ? (
+            <div className="max-w-xl mx-auto rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-stone-50/70 dark:bg-[#161614] px-6 py-10 text-center">
+              <div className="w-11 h-11 rounded-full bg-white dark:bg-[#181816] border border-stone-200/80 dark:border-stone-700/80 mx-auto flex items-center justify-center text-[#161614] dark:text-[#F2F0EB]">
+                <Calendar className="w-5 h-5" />
+              </div>
+              <p className="mt-4 text-sm font-bold text-[#222222] dark:text-[#F2F0EB]">
+                月刊スペース
+              </p>
+              <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
+                毎月1回更新の特集記事を準備中です。
+              </p>
+            </div>
+          ) : monthlyArticles.length === 1 ? (
+            <div className="max-w-[360px] mx-auto">
+              {renderMonthlyCard(monthlyArticles[0])}
+            </div>
+          ) : monthlyArticles.length === 2 ? (
+            <div className="max-w-3xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-7">
+              {monthlyArticles.map((article) => (
+                <div key={article.id}>{renderMonthlyCard(article)}</div>
+              ))}
+            </div>
+          ) : monthlyArticles.length === 3 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
+              {monthlyArticles.map((article) => (
+                <div key={article.id}>{renderMonthlyCard(article)}</div>
+              ))}
+            </div>
+          ) : (
+            <div className="relative">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-14 z-10 bg-gradient-to-r from-white dark:from-[#111110] to-transparent"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-14 z-10 bg-gradient-to-l from-white dark:from-[#111110] to-transparent"
+              />
+              <div className="monthly-marquee-viewport no-scrollbar">
+                <div
+                  className="monthly-marquee-track"
+                  style={
+                    {
+                      '--monthly-marquee-duration': `${Math.max(24, monthlyArticles.length * 7)}s`,
+                    } as CSSProperties
+                  }
+                >
+                  {monthlyArticles.map((article) => (
+                    <div key={`orig-${article.id}`} className="shrink-0">
+                      {renderMonthlyCard(article, false)}
+                    </div>
+                  ))}
+                  {monthlyArticles.map((article) => (
+                    <div
+                      key={`dup-${article.id}`}
+                      className="shrink-0 monthly-marquee-duplicate"
+                    >
+                      {renderMonthlyCard(article, true)}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      </EditorialDepthReveal>
+
+      <EditorialDepthReveal>
         <HomeFaqAccordion items={faqItems} onOpenContact={onOpenContact} />
       </EditorialDepthReveal>
-      </main>
-    </>
+    </main>
   );
 }

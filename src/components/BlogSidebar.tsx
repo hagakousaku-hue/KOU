@@ -89,6 +89,7 @@ export function BlogSidebar({
       map.set(cat, 0);
     }
     for (const article of articles) {
+      if (!article.category) continue;
       map.set(article.category, (map.get(article.category) ?? 0) + 1);
     }
     return map;
@@ -208,7 +209,7 @@ export function BlogSidebar({
                       {article.title}
                     </p>
                     <p className="text-[11px] font-mono-tabular text-stone-400 dark:text-stone-500 mt-1">
-                      {article.category} · {article.publishedAt}
+                      {article.category || (article.isMonthly ? '月刊' : 'その他')} · {article.publishedAt}
                     </p>
                   </div>
                 </button>

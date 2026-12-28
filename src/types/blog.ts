@@ -7,6 +7,8 @@ import deskArchitectureCover from '../assets/images/card_desk_architecture_17971
 
 export type ArticleCategory = 'Apple製品' | 'ガジェット' | 'AI活用' | 'その他';
 
+export type ArticleCategoryValue = ArticleCategory | '';
+
 export type ArticleStatus = 'draft' | 'published';
 
 export interface ArticleSpec {
@@ -26,11 +28,12 @@ export interface Article {
   slug: string;
   excerpt: string;
   content: string;
-  category: ArticleCategory;
+  category: ArticleCategoryValue;
   coverImage: string;
   coverCaption: string;
   status: ArticleStatus;
   isFeatured: boolean;
+  isMonthly?: boolean;
   readingMinutes: number;
   tags: string[];
   specs: ArticleSpec[];
@@ -48,11 +51,12 @@ export interface ArticleFormInput {
   slug: string;
   excerpt: string;
   content: string;
-  category: ArticleCategory;
+  category: ArticleCategoryValue;
   coverImage: string;
   coverCaption: string;
   status: ArticleStatus;
   isFeatured: boolean;
+  isMonthly?: boolean;
   tags: string[];
   specs: ArticleSpec[];
   citations?: ArticleCitation[];

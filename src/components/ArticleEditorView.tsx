@@ -55,6 +55,7 @@ import {
   DEFAULT_SITE_SETTINGS,
   type Article,
   type ArticleCategory,
+  type ArticleCategoryValue,
   type ArticleCitation,
   type ArticleFormInput,
   type ArticleSpec,
@@ -120,7 +121,7 @@ export function ArticleEditorView({
   const [slugTouched, setSlugTouched] = useState(
     Boolean(existingArticle || initialDraft?.slug),
   );
-  const [category, setCategory] = useState<ArticleCategory>(
+  const [category, setCategory] = useState<ArticleCategoryValue>(
     existingArticle?.category ?? initialDraft?.category ?? 'Apple製品',
   );
   const [excerpt, setExcerpt] = useState(
@@ -143,6 +144,9 @@ export function ArticleEditorView({
   );
   const [isFeatured, setIsFeatured] = useState(
     existingArticle?.isFeatured ?? initialDraft?.isFeatured ?? false,
+  );
+  const [isMonthly, setIsMonthly] = useState(
+    existingArticle?.isMonthly ?? initialDraft?.isMonthly ?? false,
   );
   const [authorName, setAuthorName] = useState(
     existingArticle?.authorName ?? initialDraft?.authorName ?? defaultAuthorName,
@@ -228,6 +232,7 @@ export function ArticleEditorView({
       coverCaption,
       status: existingArticle?.status ?? 'draft',
       isFeatured,
+      isMonthly,
       readingMinutes: estMinutes,
       tags,
       specs: specs.filter((s) => s.label.trim() && s.value.trim()),
@@ -247,6 +252,7 @@ export function ArticleEditorView({
       coverImage,
       coverCaption,
       isFeatured,
+      isMonthly,
       estMinutes,
       tags,
       specs,
@@ -623,7 +629,7 @@ export function ArticleEditorView({
     try {
       const res = await suggestEditorMetadata({
         title,
-        category,
+        category: category || 'その他',
         excerpt,
         content,
       });
@@ -677,7 +683,7 @@ export function ArticleEditorView({
     try {
       const res = await suggestEditorWriting({
         title,
-        category,
+        category: category || 'その他',
         content,
         instruction: promptToRun,
       });
@@ -787,6 +793,7 @@ export function ArticleEditorView({
         coverCaption,
         status: targetStatus,
         isFeatured,
+        isMonthly,
         tags,
         specs: specs.filter((s) => s.label.trim() && s.value.trim()),
         citations: cleanedCitations,
@@ -929,7 +936,7 @@ export function ArticleEditorView({
           <div className="rounded-2xl border border-stone-200 dark:border-stone-800 overflow-hidden bg-white text-[#222222] dark:bg-[#111110] dark:text-[#F2F0EB] shadow-sm flex flex-col">
             <Header
               siteName={siteSettings.siteName}
-              activeCategory={category}
+              activeCategory={category || 'すべて'}
               route={{ view: 'article', articleId: livePreviewArticle.id }}
               isSearchOpen={false}
               onSelectCategory={() => setPaneMode('split')}
@@ -1002,23 +1009,31 @@ export function ArticleEditorView({
                     htmlFor="editor-category"
                     className="block text-xs font-semibold text-stone-700 dark:text-stone-300 mb-1.5"
                   >
-                    カテゴリー
+                    {isMonthly ? 'カテゴリー（月刊のため任意）' : 'カテゴリー'}
                   </label>
                   <select
                     id="editor-category"
                     value={category}
                     onChange={(e) => {
-                      setCategory(e.target.value as ArticleCategory);
+                      setCategory(e.target.value as ArticleCategoryValue);
                       setIsDirty(true);
                     }}
                     className="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50 text-[#161614] dark:text-[#F2F0EB] focus:outline-none focus:border-[#1E40AF]"
                   >
+                    {isMonthly && (
+                      <option value="">指定なし（幅広いテーマ）</option>
+                    )}
                     {ARTICLE_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
                       </option>
                     ))}
                   </select>
+                  {isMonthly && (
+                    <p className="mt-1 text-[11px] text-stone-500 dark:text-stone-400">
+                      月刊記事はカテゴリーを選ばずに投稿できます。
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -1110,7 +1125,7 @@ export function ArticleEditorView({
                 />
               </div>
 
-              <div className="pt-1">
+              <div className="pt-1 space-y-2.5">
                 <label className="flex items-center gap-2.5 text-xs font-medium text-stone-700 dark:text-stone-300 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1122,6 +1137,24 @@ export function ArticleEditorView({
                     className="w-4 h-4 accent-[#1E40AF] rounded shrink-0"
                   />
                   <span>トップページの注目記事（リードストーリー）として表示する</span>
+                </label>
+                <label className="flex items-center gap-2.5 text-xs font-medium text-stone-700 dark:text-stone-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isMonthly}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setIsMonthly(next);
+                      if (next && (!existingArticle || !category)) {
+                        setCategory('');
+                      } else if (!next && !category) {
+                        setCategory('Apple製品');
+                      }
+                      setIsDirty(true);
+                    }}
+                    className="w-4 h-4 accent-[#1E40AF] rounded shrink-0"
+                  />
+                  <span>月刊スペースに掲載する（ホームのデジタル本の下に表示・カテゴリ選択不要）</span>
                 </label>
               </div>
             </div>
@@ -1683,7 +1716,7 @@ export function ArticleEditorView({
             </p>
             <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
               <span className="font-semibold text-[#1E40AF] dark:text-[#93C5FD]">
-                {category}
+                {category || (isMonthly ? '月刊' : 'Apple製品')}
               </span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-tabular">{publishedAt}</span>
@@ -2520,7 +2553,7 @@ export function ArticleEditorView({
           activeStockId={activeStockId}
           editorSnapshot={{
             title,
-            category,
+            category: category || 'その他',
             content,
             tags,
             referenceUrl: citations.find((c) => c.url.trim())?.url.trim() ?? '',

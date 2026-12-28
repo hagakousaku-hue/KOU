@@ -4,7 +4,6 @@ import { BrandLogoLoader } from './components/BrandLogoLoader';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header, type PublicRoute } from './components/Header';
 import { MaintenanceView } from './components/MaintenanceView';
-import { AmbientSpatialFrames } from './components/PointerMotion';
 import { SiteAnnouncementBar, SiteFooter } from './components/PublicSiteChrome';
 import { StorefrontView } from './components/StorefrontView';
 
@@ -548,7 +547,6 @@ function PublicBlogShell() {
         <MaintenanceView />
       ) : (
         <>
-          <AmbientSpatialFrames />
           <Header
             siteName={siteSettings.siteName}
             logoSrc={siteSettings.headerLogoImage}
