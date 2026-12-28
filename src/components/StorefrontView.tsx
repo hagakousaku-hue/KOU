@@ -196,6 +196,12 @@ export function StorefrontView({
           </button>
         </h3>
 
+        {article.subtitle && (
+          <p className="mt-1 text-xs font-medium text-stone-600 dark:text-stone-300 leading-snug line-clamp-1">
+            {article.subtitle}
+          </p>
+        )}
+
         {article.excerpt && (
           <p className="mt-2 text-xs text-stone-500 dark:text-stone-400 leading-relaxed line-clamp-2">
             {article.excerpt}
@@ -211,6 +217,7 @@ export function StorefrontView({
     return articles.filter(
       (a) =>
         a.title.toLowerCase().includes(q) ||
+        (a.subtitle ?? '').toLowerCase().includes(q) ||
         a.excerpt.toLowerCase().includes(q) ||
         a.category.toLowerCase().includes(q) ||
         (a.isMonthly && '月刊'.includes(q)) ||

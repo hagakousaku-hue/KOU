@@ -117,6 +117,9 @@ export function ArticleEditorView({
   const [isStockDrawerOpen, setIsStockDrawerOpen] = useState(false);
   const [activeStockId, setActiveStockId] = useState<string | null>(initialStockId);
   const [title, setTitle] = useState(existingArticle?.title ?? initialDraft?.title ?? '');
+  const [subtitle, setSubtitle] = useState(
+    existingArticle?.subtitle ?? initialDraft?.subtitle ?? '',
+  );
   const [slug, setSlug] = useState(existingArticle?.slug ?? initialDraft?.slug ?? '');
   const [slugTouched, setSlugTouched] = useState(
     Boolean(existingArticle || initialDraft?.slug),
@@ -223,6 +226,7 @@ export function ArticleEditorView({
     () => ({
       id: existingArticle?.id ?? 'draft-preview',
       title: title.trim() || '記事タイトルがここに表示されます',
+      subtitle: isMonthly ? subtitle.trim() : '',
       slug: slug.trim() || 'draft-preview',
       excerpt: excerpt.trim(),
       content:
@@ -245,6 +249,7 @@ export function ArticleEditorView({
       existingArticle?.id,
       existingArticle?.status,
       title,
+      subtitle,
       slug,
       excerpt,
       content,
@@ -785,6 +790,7 @@ export function ArticleEditorView({
     await onSave(
       {
         title,
+        subtitle: isMonthly ? subtitle.trim() : '',
         slug: slug || sanitizeSlug(title, 'post'),
         excerpt,
         content,
@@ -1002,6 +1008,35 @@ export function ArticleEditorView({
                   className="w-full px-3.5 py-2.5 text-base font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50 text-[#161614] dark:text-[#F2F0EB] focus:outline-none focus:border-[#1E40AF]"
                 />
               </div>
+
+              {isMonthly && (
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      htmlFor="editor-subtitle"
+                      className="text-xs font-semibold text-stone-700 dark:text-stone-300"
+                    >
+                      サブタイトル（月刊記事・任意）
+                    </label>
+                    <span className="text-[11px] font-mono-tabular text-stone-400">
+                      {subtitle.length}/{ARTICLE_LIMITS.subtitleMax}
+                    </span>
+                  </div>
+                  <input
+                    id="editor-subtitle"
+                    type="text"
+                    value={subtitle}
+                    onChange={(e) => {
+                      setSubtitle(
+                        e.target.value.slice(0, ARTICLE_LIMITS.subtitleMax),
+                      );
+                      setIsDirty(true);
+                    }}
+                    placeholder="例：2026年12月号・今年買ってよかったもの特集"
+                    className="w-full px-3.5 py-2 text-sm rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50 text-[#161614] dark:text-[#F2F0EB] focus:outline-none focus:border-[#1E40AF]"
+                  />
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -1727,6 +1762,12 @@ export function ArticleEditorView({
             <h2 className="font-editorial text-2xl sm:text-3xl font-semibold leading-snug mt-3 text-balance text-[#161614] dark:text-[#F2F0EB]">
               {title || '記事タイトルがここに表示されます'}
             </h2>
+
+            {isMonthly && subtitle.trim() && (
+              <p className="mt-2 text-sm sm:text-base font-medium text-stone-500 dark:text-stone-400">
+                {subtitle}
+              </p>
+            )}
 
             {excerpt && (
               <p className="mt-3 text-sm sm:text-base text-stone-600 dark:text-stone-300 leading-relaxed">

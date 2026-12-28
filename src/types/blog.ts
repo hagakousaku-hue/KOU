@@ -25,6 +25,7 @@ export interface ArticleCitation {
 export interface Article {
   id: string;
   title: string;
+  subtitle?: string;
   slug: string;
   excerpt: string;
   content: string;
@@ -48,6 +49,7 @@ export interface Article {
 
 export interface ArticleFormInput {
   title: string;
+  subtitle?: string;
   slug: string;
   excerpt: string;
   content: string;
@@ -135,6 +137,7 @@ export const CURATED_COVER_GALLERY: GalleryPreset[] = [
 
 export const ARTICLE_LIMITS = {
   titleMax: 160,
+  subtitleMax: 120,
   slugMax: 160,
   excerptMax: 400,
   contentMax: 60000,

@@ -188,6 +188,12 @@ export function ArticleDetailView({
                 {article.title}
               </h1>
 
+              {article.isMonthly && article.subtitle && (
+                <p className="mt-2 text-sm sm:text-base font-medium text-stone-500 dark:text-stone-400 leading-snug">
+                  {article.subtitle}
+                </p>
+              )}
+
               <p className="mt-3 sm:mt-4 text-sm sm:text-base text-stone-600 dark:text-stone-300 leading-relaxed">
                 {article.excerpt}
               </p>

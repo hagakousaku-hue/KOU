@@ -2077,6 +2077,11 @@ export function AdminStudioView({
                             <h2 className="font-editorial text-base sm:text-lg font-semibold mt-1 text-[#161614] dark:text-[#F2F0EB] truncate">
                               {article.title}
                             </h2>
+                            {article.isMonthly && article.subtitle && (
+                              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 truncate">
+                                {article.subtitle}
+                              </p>
+                            )}
                             <p className="text-xs font-mono-tabular text-stone-400 dark:text-stone-500 mt-0.5 truncate">
                               /{article.slug}
                             </p>

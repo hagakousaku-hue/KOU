@@ -79,12 +79,13 @@ service cloud.firestore {
         'readingMinutes', 'tags', 'specs', 'authorId', 'authorName',
         'publishedAt', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
-        'title', 'slug', 'excerpt', 'content', 'category',
+        'title', 'subtitle', 'slug', 'excerpt', 'content', 'category',
         'coverImage', 'coverCaption', 'status', 'isFeatured', 'isMonthly', 'requiresLogin',
         'readingMinutes', 'tags', 'specs', 'citations', 'authorId', 'authorName',
         'publishedAt', 'createdAt', 'updatedAt'
       ]) &&
       data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+      (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 120)) &&
       data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 160 && data.slug.matches('^[a-zA-Z0-9_\\-]+$') &&
       data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 400 &&
       data.content is string && data.content.size() >= 1 && data.content.size() <= 60000 &&
@@ -407,7 +408,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time && (
           // Action: Edit full article details
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'title', 'slug', 'excerpt', 'content', 'category',
+            'title', 'subtitle', 'slug', 'excerpt', 'content', 'category',
             'coverImage', 'coverCaption', 'status', 'isFeatured', 'isMonthly', 'requiresLogin',
             'readingMinutes', 'tags', 'specs', 'citations', 'authorName',
             'publishedAt', 'updatedAt'

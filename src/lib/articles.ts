@@ -138,6 +138,7 @@ export function sanitizeArticlePayload(input: ArticleFormInput) {
 
   return {
     title,
+    subtitle: isMonthly ? clampString(String(input.subtitle ?? ''), ARTICLE_LIMITS.subtitleMax) : '',
     slug,
     excerpt,
     content,
@@ -164,6 +165,7 @@ function mapDocToArticle(id: string, data: DocumentData): Article {
   return {
     id,
     title: String(data.title ?? ''),
+    subtitle: String(data.subtitle ?? ''),
     slug: String(data.slug ?? id),
     excerpt: String(data.excerpt ?? ''),
     content: String(data.content ?? ''),
@@ -347,6 +349,7 @@ export async function duplicateArticle(
   return createArticle(
     {
       title: `${source.title} (コピー)`.slice(0, ARTICLE_LIMITS.titleMax),
+      subtitle: '',
       slug: `${source.slug}-copy`,
       excerpt: source.excerpt,
       content: source.content,

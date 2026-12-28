@@ -11,6 +11,11 @@
           "minLength": 1,
           "maxLength": 160
         },
+        "subtitle": {
+          "type": "string",
+          "description": "Optional subtitle for monthly articles.",
+          "maxLength": 120
+        },
         "slug": {
           "type": "string",
           "description": "URL-safe identifier slug for the article.",
