@@ -11,6 +11,7 @@ import {
   Copy,
   ExternalLink,
   Eye,
+  FileText,
   Globe,
   Heart,
   LogIn,
@@ -27,6 +28,7 @@ import {
   Star,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { resolveStaticAssetUrl, uploadArticleMedia } from '../lib/media';
 import {
@@ -182,7 +184,7 @@ export function AdminStudioView({
     setInternalTab(next);
     onChangeTab?.(next);
   };
-  const [statusFilter, setStatusFilter] = useState<'all' | ArticleStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | ArticleStatus | 'monthly'>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | ArticleCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Article | null>(null);
@@ -317,26 +319,75 @@ export function AdminStudioView({
     const publishedCount = articles.filter((a) => a.status === 'published').length;
     const draftCount = articles.filter((a) => a.status === 'draft').length;
     const featuredCount = articles.filter((a) => a.isFeatured).length;
+    const monthlyCount = articles.filter((a) => Boolean(a.isMonthly)).length;
+    const totalLikes = articles.reduce((sum, a) => sum + (likeCounts[a.id] ?? 0), 0);
     const totalChars = articles.reduce(
       (sum, a) => sum + a.content.replace(/\s+/g, '').length,
       0,
     );
-    return { publishedCount, draftCount, featuredCount, totalChars };
-  }, [articles]);
+    return { publishedCount, draftCount, featuredCount, monthlyCount, totalLikes, totalChars };
+  }, [articles, likeCounts]);
 
   const filteredArticles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return articles.filter((article) => {
-      if (statusFilter !== 'all' && article.status !== statusFilter) return false;
+      if (statusFilter === 'monthly') {
+        if (!article.isMonthly) return false;
+      } else if (statusFilter !== 'all' && article.status !== statusFilter) {
+        return false;
+      }
       if (categoryFilter !== 'all' && article.category !== categoryFilter) return false;
       if (!q) return true;
       return (
         article.title.toLowerCase().includes(q) ||
+        (article.subtitle ?? '').toLowerCase().includes(q) ||
         article.slug.toLowerCase().includes(q) ||
-        article.category.toLowerCase().includes(q)
+        article.category.toLowerCase().includes(q) ||
+        (article.isMonthly && '月刊'.includes(q))
       );
     });
   }, [articles, statusFilter, categoryFilter, searchQuery]);
+
+  const navItems: Array<{
+    id: AdminStudioTab;
+    label: string;
+    icon: typeof FileText;
+    count?: number;
+  }> = [
+    { id: 'articles', label: '記事管理', icon: FileText, count: articles.length },
+    { id: 'stocks', label: '記事ストック', icon: Bookmark, count: stocks.length },
+    { id: 'books', label: 'デジタル本', icon: BookOpen, count: digitalBooks.length },
+    { id: 'notifications', label: 'お知らせ通知', icon: Bell, count: notifications.length },
+    { id: 'assistant', label: 'AIアシスタント', icon: Sparkles },
+    { id: 'profile', label: 'ブログ設定', icon: Settings },
+  ];
+
+  const activeTabMeta: Record<AdminStudioTab, { title: string; description: string }> = {
+    articles: {
+      title: '記事管理',
+      description: '通常記事・月刊記事の作成、公開切り替え、注目設定を管理します。',
+    },
+    stocks: {
+      title: '記事ストック',
+      description: '執筆前のアイデアや構成メモをストックして記事へ昇格できます。',
+    },
+    books: {
+      title: 'デジタル本',
+      description: 'PDFをアップロードしてトップのデジタル本コーナーに掲載します。',
+    },
+    notifications: {
+      title: 'お知らせ通知',
+      description: 'ヘッダーの通知ベルに表示するお知らせを作成・管理します。',
+    },
+    assistant: {
+      title: 'AIアシスタント',
+      description: '記事案の作成や見直し、お知らせ文の作成をサポートします。',
+    },
+    profile: {
+      title: 'ブログ設定',
+      description: 'サイトタイトル、プロフィール、YouTube、FAQなどを設定します。',
+    },
+  };
 
   const handleLogin = async () => {
     setAuthError(null);
@@ -491,211 +542,263 @@ export function AdminStudioView({
   }
 
   return (
-    <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 pb-24">
-      {/* Studio Top Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-stone-200/80 dark:border-stone-800/80">
-        <div>
-          <p className="text-xs font-medium text-stone-500 dark:text-stone-400">
-            ログイン中: {user.email}
-          </p>
-          <h1 className="font-editorial text-2xl sm:text-3xl font-semibold mt-1 text-[#161614] dark:text-[#F2F0EB]">
-            記事管理スタジオ
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onCreateNew}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg bg-[#1E40AF] text-white hover:bg-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>新規記事を作成</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setStudioTab('books')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg border border-[#1E40AF]/35 dark:border-[#93C5FD]/40 bg-white dark:bg-[#181816] text-[#1E40AF] dark:text-[#93C5FD] hover:bg-[#1E40AF]/5 dark:hover:bg-[#93C5FD]/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Upload className="w-4 h-4" />
-            <span>本をアップロード</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={togglingPause}
-            onClick={handleTogglePause}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 ${
-              siteSettings.sitePaused
-                ? 'border-amber-500/60 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/50 dark:bg-amber-950/50 dark:text-amber-200 dark:hover:bg-amber-950/80'
-                : 'border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181816] text-stone-700 dark:text-stone-200 hover:border-amber-500/60 hover:text-amber-700 dark:hover:text-amber-300'
-            }`}
-          >
-            {siteSettings.sitePaused ? (
-              <>
-                <PlayCircle className="w-3.5 h-3.5" />
-                <span>{togglingPause ? '切替中...' : 'サイト公開を再開'}</span>
-              </>
-            ) : (
-              <>
-                <PauseCircle className="w-3.5 h-3.5" />
-                <span>{togglingPause ? '切替中...' : 'サイト一時停止'}</span>
-              </>
-            )}
-          </button>
-
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-4 py-2.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181816] hover:border-stone-300 dark:hover:border-stone-700 transition-colors whitespace-nowrap shrink-0"
-          >
-            公開ブログを表示
-          </a>
-
-          <button
-            type="button"
-            onClick={onSignOut}
-            aria-label="ログアウト"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>ログアウト</span>
-          </button>
-        </div>
-      </div>
-
-      {siteSettings.sitePaused && (
-        <div className="mt-5 rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/90 dark:bg-amber-950/35 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-xs text-amber-900 dark:text-amber-200">
-            <PauseCircle className="w-4 h-4 shrink-0" />
-            <span>
-              現在サイトは<span className="font-bold">一時停止（メンテナンス画面を表示）</span>しています。一般訪問者にはメンテナンス案内画像が表示されます。
-            </span>
+    <main className="max-w-[1360px] mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-24">
+      <div className="lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-8 xl:gap-10">
+        {/* Desktop Sticky Sidebar */}
+        <aside className="hidden lg:flex lg:flex-col lg:justify-between lg:sticky lg:top-24 lg:self-start lg:min-h-[calc(100vh-8rem)]">
+          <div className="space-y-6">
+            <nav aria-label="管理メニュー" className="space-y-1">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = studioTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      if (item.id === 'profile') {
+                        setDraftSettings(siteSettings);
+                      }
+                      setStudioTab(item.id);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 text-sm rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                      isActive
+                        ? 'bg-stone-100 dark:bg-stone-800/90 text-[#161614] dark:text-[#F2F0EB] font-semibold'
+                        : 'text-stone-600 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-900 hover:text-[#161614] dark:hover:text-[#F2F0EB] font-medium'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2.5 min-w-0">
+                      <Icon
+                        className={`w-4 h-4 shrink-0 ${
+                          isActive
+                            ? 'text-[#1E40AF] dark:text-[#93C5FD]'
+                            : 'text-stone-400 dark:text-stone-500'
+                        }`}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {typeof item.count === 'number' && (
+                      <span
+                        className={`font-mono-tabular text-xs shrink-0 ${
+                          isActive
+                            ? 'text-stone-700 dark:text-stone-200'
+                            : 'text-stone-400 dark:text-stone-500'
+                        }`}
+                      >
+                        {item.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
-          <button
-            type="button"
-            disabled={togglingPause}
-            onClick={handleTogglePause}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-700 text-white hover:bg-amber-800 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <PlayCircle className="w-3.5 h-3.5" />
-            <span>公開を再開する</span>
-          </button>
-        </div>
-      )}
 
-      {/* 4-Column KPI Strip */}
-      <section
-        aria-label="記事統計"
-        className="grid grid-cols-2 lg:grid-cols-4 gap-4 py-6 border-b border-stone-200/80 dark:border-stone-800/80"
-      >
-        <div className="rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#181816] p-5">
-          <p className="text-xs text-stone-500 dark:text-stone-400">公開中の記事</p>
-          <p className="font-mono-tabular text-2xl font-semibold mt-1 text-[#161614] dark:text-[#F2F0EB]">
-            {stats.publishedCount}
-          </p>
-        </div>
-        <div className="rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#181816] p-5">
-          <p className="text-xs text-stone-500 dark:text-stone-400">下書き</p>
-          <p className="font-mono-tabular text-2xl font-semibold mt-1 text-[#161614] dark:text-[#F2F0EB]">
-            {stats.draftCount}
-          </p>
-        </div>
-        <div className="rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#181816] p-5">
-          <p className="text-xs text-stone-500 dark:text-stone-400">ピックアップ記事</p>
-          <p className="font-mono-tabular text-2xl font-semibold mt-1 text-[#161614] dark:text-[#F2F0EB]">
-            {stats.featuredCount}
-          </p>
-        </div>
-        <div className="rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#181816] p-5">
-          <p className="text-xs text-stone-500 dark:text-stone-400">総執筆文字数</p>
-          <p className="font-mono-tabular text-2xl font-semibold mt-1 text-[#161614] dark:text-[#F2F0EB]">
-            {stats.totalChars.toLocaleString()}
-          </p>
-        </div>
-      </section>
+          {/* Sidebar Bottom Utilities */}
+          <div className="pt-5 mt-8 border-t border-stone-200/80 dark:border-stone-800/80 space-y-2">
+            <button
+              type="button"
+              disabled={togglingPause}
+              onClick={handleTogglePause}
+              className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap ${
+                siteSettings.sitePaused
+                  ? 'bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-200 dark:hover:bg-amber-950/80'
+                  : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-900 hover:text-amber-700 dark:hover:text-amber-300'
+              }`}
+            >
+              {siteSettings.sitePaused ? (
+                <>
+                  <PlayCircle className="w-4 h-4 shrink-0" />
+                  <span>{togglingPause ? '切替中...' : 'サイト公開を再開'}</span>
+                </>
+              ) : (
+                <>
+                  <PauseCircle className="w-4 h-4 shrink-0" />
+                  <span>{togglingPause ? '切替中...' : 'サイト一時停止'}</span>
+                </>
+              )}
+            </button>
 
-      {/* Studio Mode Switcher: Articles vs Stocks vs Notifications vs Assistant vs Profile */}
-      <div className="pt-5 flex items-center gap-2 overflow-x-auto">
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-stone-200/60 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800">
-          <button
-            type="button"
-            onClick={() => setStudioTab('articles')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              studioTab === 'articles'
-                ? 'bg-white dark:bg-stone-800 text-[#161614] dark:text-[#F2F0EB] shadow-xs'
-                : 'text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB]'
-            }`}
+            <div className="px-3 pt-2">
+              <p
+                className="text-[11px] font-mono-tabular text-stone-400 dark:text-stone-500 truncate"
+                title={user.email ?? undefined}
+              >
+                {user.email}
+              </p>
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB] transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>ログアウト</span>
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        {/* Main Workspace Content */}
+        <div className="min-w-0">
+          {/* Active Section Header */}
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-stone-200/80 dark:border-stone-800/80">
+            <div className="min-w-0">
+              <h1 className="font-editorial text-2xl sm:text-[1.75rem] font-semibold tracking-tight text-[#161614] dark:text-[#F2F0EB]">
+                {activeTabMeta[studioTab].title}
+              </h1>
+              <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 mt-1">
+                {activeTabMeta[studioTab].description}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {studioTab === 'articles' && (
+                <button
+                  type="button"
+                  onClick={onCreateNew}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg bg-[#1E40AF] text-white hover:bg-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>新規記事を作成</span>
+                </button>
+              )}
+              {studioTab !== 'articles' && (
+                <button
+                  type="button"
+                  onClick={onCreateNew}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] text-[#161614] dark:text-[#F2F0EB] hover:border-stone-400 dark:hover:border-stone-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>新規記事</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Mobile Underline Tab Strip */}
+          <nav
+            aria-label="管理メニュー（モバイル）"
+            className="lg:hidden flex items-center gap-5 border-b border-stone-200/80 dark:border-stone-800/80 overflow-x-auto no-scrollbar"
           >
-            記事一覧と管理 ({articles.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStudioTab('stocks')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              studioTab === 'stocks'
-                ? 'bg-white dark:bg-stone-800 text-[#161614] dark:text-[#F2F0EB] shadow-xs'
-                : 'text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB]'
-            }`}
-          >
-            <Bookmark className="w-3.5 h-3.5 text-[#1E40AF] dark:text-[#93C5FD]" />
-            <span>記事ストック ({stocks.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setStudioTab('books')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              studioTab === 'books'
-                ? 'bg-white dark:bg-stone-800 text-[#161614] dark:text-[#F2F0EB] shadow-xs'
-                : 'text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB]'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5 text-[#1E40AF] dark:text-[#93C5FD]" />
-            <span>デジタル本 ({digitalBooks.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setStudioTab('notifications')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              studioTab === 'notifications'
-                ? 'bg-white dark:bg-stone-800 text-[#161614] dark:text-[#F2F0EB] shadow-xs'
-                : 'text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB]'
-            }`}
-          >
-            <Bell className="w-3.5 h-3.5 text-[#1E40AF] dark:text-[#93C5FD]" />
-            <span>お知らせ通知 ({notifications.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setStudioTab('assistant')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              studioTab === 'assistant'
-                ? 'bg-white dark:bg-stone-800 text-[#161614] dark:text-[#F2F0EB] shadow-xs'
-                : 'text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB]'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#1E40AF] dark:text-[#93C5FD]" />
-            <span>Gemini アシスタント</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setDraftSettings(siteSettings);
-              setStudioTab('profile');
-            }}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              studioTab === 'profile'
-                ? 'bg-white dark:bg-stone-800 text-[#161614] dark:text-[#F2F0EB] shadow-xs'
-                : 'text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB]'
-            }`}
-          >
-            <Settings className="w-3.5 h-3.5" />
-            <span>ブログ設定・プロフィール</span>
-          </button>
-        </div>
-      </div>
+            {navItems.map((item) => {
+              const isActive = studioTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (item.id === 'profile') {
+                      setDraftSettings(siteSettings);
+                    }
+                    setStudioTab(item.id);
+                  }}
+                  className={`relative py-3 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-[#161614] dark:text-[#F2F0EB] font-semibold'
+                      : 'text-stone-500 dark:text-stone-400'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {typeof item.count === 'number' && (
+                    <span className="ml-1 font-mono-tabular text-[11px] text-stone-400 dark:text-stone-500">
+                      {item.count}
+                    </span>
+                  )}
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#1E40AF] dark:bg-[#93C5FD]"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Mobile Account & Pause Controls */}
+          <div className="lg:hidden flex items-center justify-between gap-2 py-3 text-[11px] text-stone-500 dark:text-stone-400 border-b border-stone-200/60 dark:border-stone-800/60">
+            <span className="font-mono-tabular truncate">{user.email}</span>
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                disabled={togglingPause}
+                onClick={handleTogglePause}
+                className="font-medium hover:text-[#161614] dark:hover:text-[#F2F0EB] whitespace-nowrap cursor-pointer disabled:opacity-60"
+              >
+                {siteSettings.sitePaused ? '公開を再開' : '一時停止'}
+              </button>
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="font-medium hover:text-[#161614] dark:hover:text-[#F2F0EB] whitespace-nowrap cursor-pointer"
+              >
+                ログアウト
+              </button>
+            </div>
+          </div>
+
+          {siteSettings.sitePaused && (
+            <div className="mt-5 rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/90 dark:bg-amber-950/35 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                <PauseCircle className="w-4 h-4 shrink-0" />
+                <span>
+                  現在サイトは<span className="font-bold">一時停止（メンテナンス画面を表示）</span>しています。一般訪問者にはメンテナンス案内画像が表示されます。
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={togglingPause}
+                onClick={handleTogglePause}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-700 text-white hover:bg-amber-800 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <PlayCircle className="w-3.5 h-3.5" />
+                <span>公開を再開する</span>
+              </button>
+            </div>
+          )}
+
+          {/* Unified 4-Column Hairline Stat Strip (Articles Tab) */}
+          {studioTab === 'articles' && (
+            <section
+              aria-label="記事統計"
+              className="mt-6 grid grid-cols-2 lg:grid-cols-4 rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#181816] divide-y lg:divide-y-0 lg:divide-x divide-stone-200/80 dark:divide-stone-800/80 overflow-hidden"
+            >
+              <div className="px-5 py-4 border-r lg:border-r-0 border-stone-200/80 dark:border-stone-800/80">
+                <p className="text-xs text-stone-500 dark:text-stone-400">公開中</p>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <p className="font-mono-tabular text-2xl font-semibold text-[#161614] dark:text-[#F2F0EB]">
+                    {stats.publishedCount}
+                  </p>
+                  <span className="text-[11px] font-mono-tabular text-stone-400 dark:text-stone-500">
+                    注目 {stats.featuredCount}
+                  </span>
+                </div>
+              </div>
+              <div className="px-5 py-4">
+                <p className="text-xs text-stone-500 dark:text-stone-400">下書き</p>
+                <p className="mt-1 font-mono-tabular text-2xl font-semibold text-[#161614] dark:text-[#F2F0EB]">
+                  {stats.draftCount}
+                </p>
+              </div>
+              <div className="px-5 py-4 border-r lg:border-r-0 border-stone-200/80 dark:border-stone-800/80">
+                <p className="text-xs text-stone-500 dark:text-stone-400">月刊</p>
+                <p className="mt-1 font-mono-tabular text-2xl font-semibold text-[#161614] dark:text-[#F2F0EB]">
+                  {stats.monthlyCount}
+                </p>
+              </div>
+              <div className="px-5 py-4">
+                <p className="text-xs text-stone-500 dark:text-stone-400">総文字数</p>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <p className="font-mono-tabular text-2xl font-semibold text-[#161614] dark:text-[#F2F0EB]">
+                    {stats.totalChars.toLocaleString()}
+                  </p>
+                  <span className="text-[11px] font-mono-tabular text-stone-400 dark:text-stone-500">
+                    ♥ {stats.totalLikes}
+                  </span>
+                </div>
+              </div>
+            </section>
+          )}
 
       {/* TAB: Article Stocks Manager */}
       {studioTab === 'stocks' && (
@@ -758,7 +861,7 @@ export function AdminStudioView({
 
       {/* TAB 2: Site & Sidebar Profile Settings */}
       {studioTab === 'profile' && (
-        <section className="mt-6 max-w-2xl rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181816] p-6 sm:p-8">
+        <section className="mt-6 max-w-3xl rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#181816] p-6 sm:p-8">
           <h2 className="font-editorial text-xl font-semibold text-[#161614] dark:text-[#F2F0EB]">
             ブログ情報・サイドバープロフィール設定
           </h2>
@@ -1941,27 +2044,31 @@ export function AdminStudioView({
 
           {/* Management Filters */}
           {articles.length > 0 && (
-            <section className="py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-stone-200/60 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800">
+            <section className="mt-5 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex items-center gap-0.5 p-1 rounded-lg bg-stone-100 dark:bg-stone-900 border border-stone-200/70 dark:border-stone-800">
                   {(
                     [
-                      { label: 'すべて', value: 'all' },
-                      { label: '公開中', value: 'published' },
-                      { label: '下書き', value: 'draft' },
+                      { label: 'すべて', value: 'all', count: articles.length },
+                      { label: '公開中', value: 'published', count: stats.publishedCount },
+                      { label: '下書き', value: 'draft', count: stats.draftCount },
+                      { label: '月刊', value: 'monthly', count: stats.monthlyCount },
                     ] as const
                   ).map((tab) => (
                     <button
                       key={tab.value}
                       type="button"
                       onClick={() => setStatusFilter(tab.value)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         statusFilter === tab.value
                           ? 'bg-white dark:bg-stone-800 text-[#161614] dark:text-[#F2F0EB] shadow-xs'
                           : 'text-stone-600 dark:text-stone-400 hover:text-[#161614] dark:hover:text-[#F2F0EB]'
                       }`}
                     >
-                      {tab.label}
+                      <span>{tab.label}</span>
+                      <span className="font-mono-tabular text-[11px] text-stone-400 dark:text-stone-500">
+                        {tab.count}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -1972,7 +2079,7 @@ export function AdminStudioView({
                     setCategoryFilter(e.target.value as 'all' | ArticleCategory)
                   }
                   aria-label="カテゴリーで絞り込み"
-                  className="px-3 py-2 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181816] text-[#161614] dark:text-[#F2F0EB] focus:outline-none focus:border-[#1E40AF]"
+                  className="px-3 py-2 text-xs font-medium rounded-lg border border-stone-200/80 dark:border-stone-800 bg-white dark:bg-[#181816] text-[#161614] dark:text-[#F2F0EB] focus:outline-none focus:border-[#1E40AF]"
                 >
                   <option value="all">すべてのカテゴリー</option>
                   {ARTICLE_CATEGORIES.map((cat) => (
@@ -1983,33 +2090,65 @@ export function AdminStudioView({
                 </select>
               </div>
 
-              <div className="relative w-full md:w-72">
-                <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <div className="relative w-full sm:w-64">
+                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="タイトル・スラッグで検索..."
-                  className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181816] text-[#161614] dark:text-[#F2F0EB] focus:outline-none focus:border-[#1E40AF]"
+                  className="w-full pl-8 pr-8 py-2 text-xs rounded-lg border border-stone-200/80 dark:border-stone-800 bg-white dark:bg-[#181816] text-[#161614] dark:text-[#F2F0EB] focus:outline-none focus:border-[#1E40AF]"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="検索をクリア"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </section>
           )}
 
           {/* Article Rows */}
           {isLoading ? (
-            <BrandLogoLoader
-              variant="section"
-              logoSrc={siteSettings.headerLogoImage}
-              label="記事一覧を読み込んでいます"
-              className="min-h-[260px] sm:min-h-[300px] rounded-xl border border-stone-200 dark:border-stone-800"
-            />
+            <div
+              aria-label="記事一覧を読み込んでいます"
+              className="mt-5 rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#181816] divide-y divide-stone-200/70 dark:divide-stone-800/70"
+            >
+              {[0, 1, 2, 3].map((row) => (
+                <div key={row} className="p-4 sm:p-5 flex items-center gap-4">
+                  <div className="hidden sm:block w-28 aspect-video rounded-md bg-stone-100 dark:bg-stone-800/70 shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-2/3 rounded bg-stone-100 dark:bg-stone-800/70" />
+                    <div className="h-3 w-1/2 rounded bg-stone-100 dark:bg-stone-800/60" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : (
             articles.length > 0 && (
-              <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181816] divide-y divide-stone-200/80 dark:divide-stone-800/80 overflow-hidden">
+              <div className="rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-white dark:bg-[#181816] divide-y divide-stone-200/70 dark:divide-stone-800/70 overflow-hidden">
                 {filteredArticles.length === 0 ? (
-                  <div className="p-10 text-center text-sm text-stone-500 dark:text-stone-400">
-                    条件に一致する記事がありません。
+                  <div className="px-6 py-12 text-center space-y-3">
+                    <p className="text-sm text-stone-500 dark:text-stone-400">
+                      条件に一致する記事がありません。
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter('all');
+                        setCategoryFilter('all');
+                        setSearchQuery('');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>絞り込みをリセット</span>
+                    </button>
                   </div>
                 ) : (
                   filteredArticles.map((article) => {
@@ -2017,10 +2156,14 @@ export function AdminStudioView({
                     return (
                       <div
                         key={article.id}
-                        className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-stone-50/70 dark:hover:bg-stone-900/40 transition-colors"
+                        className="px-4 py-4 sm:px-5 sm:py-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 hover:bg-stone-50/75 dark:hover:bg-stone-900/35 transition-colors"
                       >
-                        <div className="flex items-start gap-4 min-w-0 flex-1">
-                          <div className="w-28 aspect-video rounded-lg overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800/80 shrink-0 hidden sm:block">
+                        <button
+                          type="button"
+                          onClick={() => onEditArticle(article.id)}
+                          className="flex items-start gap-4 min-w-0 flex-1 text-left cursor-pointer group"
+                        >
+                          <div className="w-28 aspect-video rounded-md overflow-hidden bg-stone-100 dark:bg-stone-900 shrink-0 hidden sm:block">
                             <CoverImage
                               src={article.coverImage}
                               alt={article.title}
@@ -2029,7 +2172,15 @@ export function AdminStudioView({
                           </div>
 
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
+                            <h2 className="text-sm sm:text-[15px] font-semibold leading-snug text-[#161614] dark:text-[#F2F0EB] group-hover:text-[#1E40AF] dark:group-hover:text-[#93C5FD] transition-colors truncate">
+                              {article.title}
+                            </h2>
+                            {article.isMonthly && article.subtitle && (
+                              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 truncate">
+                                {article.subtitle}
+                              </p>
+                            )}
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-stone-500 dark:text-stone-400">
                               <span
                                 className={`font-semibold ${
                                   article.status === 'published'
@@ -2045,6 +2196,22 @@ export function AdminStudioView({
                                   <span>{article.category}</span>
                                 </>
                               )}
+                              {article.isMonthly && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-medium text-stone-700 dark:text-stone-200">
+                                    月刊
+                                  </span>
+                                </>
+                              )}
+                              {article.isFeatured && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="font-medium text-[#1E40AF] dark:text-[#93C5FD]">
+                                    注目
+                                  </span>
+                                </>
+                              )}
                               <span aria-hidden="true">·</span>
                               <span className="font-mono-tabular">{article.publishedAt}</span>
                               <span aria-hidden="true">·</span>
@@ -2052,132 +2219,115 @@ export function AdminStudioView({
                                 約{article.readingMinutes}分
                               </span>
                               <span aria-hidden="true">·</span>
-                              <span className="inline-flex items-center gap-1 font-mono-tabular text-stone-500 dark:text-stone-400">
+                              <span className="inline-flex items-center gap-1 font-mono-tabular">
                                 <Heart className="w-3 h-3" />
                                 <span>{likeCounts[article.id] ?? 0}</span>
                               </span>
-                              {article.isFeatured && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="font-semibold text-[#1E40AF] dark:text-[#93C5FD]">
-                                    ピックアップ
-                                  </span>
-                                </>
-                              )}
-                              {article.isMonthly && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="font-semibold text-stone-700 dark:text-stone-200">
-                                    月刊
-                                  </span>
-                                </>
-                              )}
                             </div>
-
-                            <h2 className="font-editorial text-base sm:text-lg font-semibold mt-1 text-[#161614] dark:text-[#F2F0EB] truncate">
-                              {article.title}
-                            </h2>
-                            {article.isMonthly && article.subtitle && (
-                              <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5 truncate">
-                                {article.subtitle}
-                              </p>
-                            )}
-                            <p className="text-xs font-mono-tabular text-stone-400 dark:text-stone-500 mt-0.5 truncate">
-                              /{article.slug}
-                            </p>
                           </div>
-                        </div>
+                        </button>
 
-                        {/* Quick Management Controls */}
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => onToggleStatus(article)}
-                            className="px-3 py-1.5 text-xs font-medium rounded-lg border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                          >
-                            {article.status === 'published' ? '下書きに戻す' : '公開する'}
-                          </button>
+                        {/* Streamlined Action Controls */}
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => onToggleStatus(article)}
+                              className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-stone-200/80 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                            >
+                              {article.status === 'published' ? '下書きへ' : '公開'}
+                            </button>
 
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => onToggleFeatured(article)}
-                            title={
-                              article.isFeatured
-                                ? 'ピックアップを解除'
-                                : 'ピックアップに設定'
-                            }
-                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
-                              article.isFeatured
-                                ? 'border-[#1E40AF]/40 bg-[#1E40AF]/10 text-[#1E40AF] dark:text-[#93C5FD]'
-                                : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
-                            }`}
-                          >
-                            <Star
-                              className={`w-3.5 h-3.5 ${
-                                article.isFeatured ? 'fill-current' : ''
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => onToggleFeatured(article)}
+                              title={
+                                article.isFeatured
+                                  ? 'ピックアップを解除'
+                                  : 'ピックアップに設定'
+                              }
+                              className={`inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
+                                article.isFeatured
+                                  ? 'bg-[#1E40AF]/10 text-[#1E40AF] dark:text-[#93C5FD]'
+                                  : 'text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
                               }`}
-                            />
-                            <span>注目</span>
-                          </button>
+                            >
+                              <Star
+                                className={`w-3.5 h-3.5 ${
+                                  article.isFeatured ? 'fill-current' : ''
+                                }`}
+                              />
+                              <span>注目</span>
+                            </button>
 
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => onToggleMonthly(article)}
-                            title={
-                              article.isMonthly
-                                ? '月刊スペースから外す'
-                                : '月刊スペースに掲載する'
-                            }
-                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
-                              article.isMonthly
-                                ? 'border-stone-800 bg-stone-900 text-white dark:border-stone-200 dark:bg-stone-100 dark:text-stone-900'
-                                : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
-                            }`}
-                          >
-                            <Calendar className="w-3.5 h-3.5" />
-                            <span>月刊</span>
-                          </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => onToggleMonthly(article)}
+                              title={
+                                article.isMonthly
+                                  ? '月刊スペースから外す'
+                                  : '月刊スペースに掲載する'
+                              }
+                              className={`inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
+                                article.isMonthly
+                                  ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
+                                  : 'text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+                              }`}
+                            >
+                              <Calendar className="w-3.5 h-3.5" />
+                              <span>月刊</span>
+                            </button>
+                          </div>
 
-                          <button
-                            type="button"
-                            onClick={() => onPreviewArticle(article.id)}
-                            aria-label="記事をプレビュー"
-                            className="p-2 rounded-lg border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
+                          <span
+                            aria-hidden="true"
+                            className="hidden sm:block h-4 w-px bg-stone-200 dark:bg-stone-800 mx-0.5"
+                          />
+
+                          <div className="flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => onPreviewArticle(article.id)}
+                              aria-label="記事をプレビュー"
+                              title="プレビュー"
+                              className="p-2 rounded-md text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-[#161614] dark:hover:text-[#F2F0EB] transition-colors cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => onDuplicateArticle(article)}
+                              aria-label="記事を複製"
+                              title="複製して新しい下書きを作成"
+                              className="p-2 rounded-md text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-[#161614] dark:hover:text-[#F2F0EB] disabled:opacity-50 transition-colors cursor-pointer"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => setDeleteTarget(article)}
+                              aria-label="記事を削除"
+                              title="削除"
+                              className="p-2 rounded-md text-stone-400 dark:text-stone-500 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 disabled:opacity-50 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
 
                           <button
                             type="button"
                             onClick={() => onEditArticle(article.id)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                           >
-                            <Pencil className="w-3.5 h-3.5" />
+                            <Pencil className="w-3 h-3" />
                             <span>編集</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => onDuplicateArticle(article)}
-                            aria-label="記事を複製"
-                            title="複製して新しい下書きを作成"
-                            className="p-2 rounded-lg border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-50 transition-colors cursor-pointer"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => setDeleteTarget(article)}
-                            aria-label="記事を削除"
-                            className="p-2 rounded-lg border border-stone-200 dark:border-stone-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50 transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -2189,6 +2339,8 @@ export function AdminStudioView({
           )}
         </>
       )}
+        </div>
+      </div>
 
       {/* Delete Confirmation Modal */}
       {deleteTarget && (

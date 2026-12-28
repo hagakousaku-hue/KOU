@@ -577,112 +577,61 @@ function AdminShell() {
         </div>
       ) : (
         <header className="sticky top-0 z-30 border-b border-stone-200/80 dark:border-stone-800/80 bg-white/[0.98] dark:bg-[#141413]/[0.98]">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
-          <button
-            type="button"
-            onClick={() => setRoute({ view: 'studio' })}
-            className="flex items-center gap-2 sm:gap-3 shrink-0 cursor-pointer"
-          >
-            <SiteLogoImage
-              src={siteSettings.headerLogoImage}
-              alt={siteSettings.siteName || 'KOU Gadget'}
-              className="h-8 sm:h-9 w-auto max-w-[160px] object-contain dark:brightness-125"
-            />
-            <span className="hidden sm:inline text-xs font-semibold text-stone-500 dark:text-stone-400 whitespace-nowrap">
-              Studio
-            </span>
-          </button>
-
-          <nav
-            aria-label="スタジオメニュー"
-            className="flex items-center gap-3 sm:gap-6 text-xs sm:text-sm font-medium text-stone-600 dark:text-stone-400 min-w-0 overflow-x-auto"
-          >
+          <div className="max-w-[1360px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
             <button
               type="button"
-              onClick={() => {
-                setStudioTab('articles');
-                setRoute({ view: 'studio' });
-              }}
-              className={`whitespace-nowrap shrink-0 cursor-pointer ${
-                route.view === 'studio' && studioTab !== 'stocks' && studioTab !== 'books'
-                  ? 'text-[#161614] dark:text-[#F2F0EB]'
-                  : 'hover:text-[#161614] dark:hover:text-[#F2F0EB]'
-              }`}
+              onClick={() => setRoute({ view: 'studio' })}
+              className="flex items-center gap-2.5 shrink-0 cursor-pointer"
             >
-              管理一覧
-            </button>
-            {isAdmin && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStudioTab('stocks');
-                    setRoute({ view: 'studio' });
-                  }}
-                  className={`whitespace-nowrap shrink-0 cursor-pointer ${
-                    route.view === 'studio' && studioTab === 'stocks'
-                      ? 'text-[#161614] dark:text-[#F2F0EB]'
-                      : 'hover:text-[#161614] dark:hover:text-[#F2F0EB]'
-                  }`}
-                >
-                  記事ストック
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStudioTab('books');
-                    setRoute({ view: 'studio' });
-                  }}
-                  className={`whitespace-nowrap shrink-0 cursor-pointer ${
-                    route.view === 'studio' && studioTab === 'books'
-                      ? 'text-[#161614] dark:text-[#F2F0EB]'
-                      : 'hover:text-[#161614] dark:hover:text-[#F2F0EB]'
-                  }`}
-                >
-                  デジタル本
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRoute({ view: 'editor' })}
-                  className={`whitespace-nowrap shrink-0 cursor-pointer ${
-                    route.view === 'editor'
-                      ? 'text-[#161614] dark:text-[#F2F0EB]'
-                      : 'hover:text-[#161614] dark:hover:text-[#F2F0EB]'
-                  }`}
-                >
-                  新規執筆
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => setIsDarkMode((prev) => !prev)}
-              aria-label={isDarkMode ? 'ライトモードに切替' : 'ダークモードに切替'}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 hover:text-[#161614] dark:hover:text-[#F2F0EB] cursor-pointer"
-            >
-              {isDarkMode ? (
-                <Sun className="w-3.5 h-3.5" />
-              ) : (
-                <Moon className="w-3.5 h-3.5" />
-              )}
-              <span className="hidden sm:inline">
-                {isDarkMode ? 'ライト' : 'ダーク'}
+              <SiteLogoImage
+                src={siteSettings.headerLogoImage}
+                alt={siteSettings.siteName || 'KOU Gadget'}
+                className="h-8 w-auto max-w-[150px] object-contain dark:brightness-125"
+              />
+              <span className="hidden sm:inline text-xs font-medium text-stone-400 dark:text-stone-500 border-l border-stone-200 dark:border-stone-800 pl-2.5 whitespace-nowrap">
+                管理スタジオ
               </span>
             </button>
-          </nav>
 
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] hover:border-stone-400 dark:hover:border-stone-500 transition-colors whitespace-nowrap shrink-0"
-          >
-            <span>公開サイト</span>
-            <span className="hidden sm:inline">を開く</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        </div>
-      </header>
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              {route.view === 'editor' && (
+                <button
+                  type="button"
+                  onClick={() => setRoute({ view: 'studio' })}
+                  className="px-3 py-2 text-xs font-medium text-stone-600 dark:text-stone-300 hover:text-[#161614] dark:hover:text-[#F2F0EB] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  管理一覧へ
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setIsDarkMode((prev) => !prev)}
+                aria-label={isDarkMode ? 'ライトモードに切替' : 'ダークモードに切替'}
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium rounded-lg text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800/80 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {isDarkMode ? (
+                  <Sun className="w-4 h-4" />
+                ) : (
+                  <Moon className="w-4 h-4" />
+                )}
+                <span className="hidden sm:inline">
+                  {isDarkMode ? 'ライト' : 'ダーク'}
+                </span>
+              </button>
+
+              <a
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-xs font-semibold rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#181816] text-[#161614] dark:text-[#F2F0EB] hover:border-stone-400 dark:hover:border-stone-500 transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>公開サイト</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </div>
+        </header>
       )}
 
       <div className="flex-1 flex flex-col">
