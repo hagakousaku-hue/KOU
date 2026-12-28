@@ -1,15 +1,24 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
-import { ArticleDetailView } from './components/ArticleDetailView';
 import { BrandLogoLoader } from './components/BrandLogoLoader';
-import { ContactView } from './components/ContactView';
-import { DigitalBookReaderModal } from './components/DigitalBookReaderModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header, type PublicRoute } from './components/Header';
 import { MaintenanceView } from './components/MaintenanceView';
-import { AmbientPointerLight } from './components/PointerMotion';
+import { AmbientSpatialFrames } from './components/PointerMotion';
 import { SiteAnnouncementBar, SiteFooter } from './components/PublicSiteChrome';
 import { StorefrontView } from './components/StorefrontView';
+
+const ArticleDetailView = lazy(() =>
+  import('./components/ArticleDetailView').then((m) => ({ default: m.ArticleDetailView })),
+);
+const ContactView = lazy(() =>
+  import('./components/ContactView').then((m) => ({ default: m.ContactView })),
+);
+const DigitalBookReaderModal = lazy(() =>
+  import('./components/DigitalBookReaderModal').then((m) => ({
+    default: m.DigitalBookReaderModal,
+  })),
+);
 import { STARTER_ARTICLES } from './data/starterArticles';
 import { fetchPublishedArticles } from './lib/articles';
 import { fetchPublishedDigitalBooks } from './lib/digitalBooks';
@@ -35,6 +44,49 @@ const BOOKMARKS_KEY = 'monolith_bookmarks_v1';
 const READ_NOTIFICATIONS_KEY = 'monolith_read_notifications_v1';
 const READ_NOTIFICATIONS_MAX_IDS = 300;
 const READ_NOTIFICATIONS_COOKIE_MAX_IDS = 80;
+const STOREFRONT_CACHE_KEY = 'kou_storefront_cache_v1';
+
+interface StorefrontCachePayload {
+  savedAt: number;
+  articles: Article[];
+  digitalBooks: DigitalBook[];
+  notifications: NotificationItem[];
+  likeCounts: Record<string, number>;
+  siteSettings?: SiteSettings;
+}
+
+function readStorefrontCache(): StorefrontCachePayload | null {
+  try {
+    const raw = sessionStorage.getItem(STOREFRONT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StorefrontCachePayload>;
+    if (!Array.isArray(parsed.articles)) return null;
+    return {
+      savedAt: Number(parsed.savedAt ?? 0),
+      articles: parsed.articles,
+      digitalBooks: Array.isArray(parsed.digitalBooks) ? parsed.digitalBooks : [],
+      notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+      likeCounts:
+        parsed.likeCounts && typeof parsed.likeCounts === 'object'
+          ? parsed.likeCounts
+          : {},
+      siteSettings: parsed.siteSettings,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeStorefrontCache(payload: StorefrontCachePayload): void {
+  try {
+    const serialized = JSON.stringify(payload);
+    if (serialized.length < 1_500_000) {
+      sessionStorage.setItem(STOREFRONT_CACHE_KEY, serialized);
+    }
+  } catch {
+    // Ignore quota/storage errors
+  }
+}
 
 function sanitizeIdList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -116,12 +168,28 @@ function areSameIdLists(a: string[], b: string[]): boolean {
 }
 
 function PublicBlogShell() {
-  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => ({
-    ...DEFAULT_SITE_SETTINGS,
-    headerLogoImage: getCachedHeaderLogoRef(),
-  }));
-  const [publishedArticles, setPublishedArticles] = useState<Article[]>([]);
-  const [digitalBooks, setDigitalBooks] = useState<DigitalBook[]>([]);
+  const [initialCache] = useState<StorefrontCachePayload | null>(() =>
+    readStorefrontCache(),
+  );
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() =>
+    initialCache?.siteSettings
+      ? {
+          ...DEFAULT_SITE_SETTINGS,
+          ...initialCache.siteSettings,
+          headerLogoImage:
+            initialCache.siteSettings.headerLogoImage || getCachedHeaderLogoRef(),
+        }
+      : {
+          ...DEFAULT_SITE_SETTINGS,
+          headerLogoImage: getCachedHeaderLogoRef(),
+        },
+  );
+  const [publishedArticles, setPublishedArticles] = useState<Article[]>(
+    () => initialCache?.articles ?? [],
+  );
+  const [digitalBooks, setDigitalBooks] = useState<DigitalBook[]>(
+    () => initialCache?.digitalBooks ?? [],
+  );
   const [activeBookId, setActiveBookId] = useState<string | null>(() => {
     try {
       return new URLSearchParams(window.location.search).get('book');
@@ -129,10 +197,15 @@ function PublicBlogShell() {
       return null;
     }
   });
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [isLoadingStorefront, setIsLoadingStorefront] = useState(true);
-  const [minSplashElapsed, setMinSplashElapsed] = useState(false);
-  const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
+  const [notifications, setNotifications] = useState<NotificationItem[]>(
+    () => initialCache?.notifications ?? [],
+  );
+  const [isLoadingStorefront, setIsLoadingStorefront] = useState(
+    () => !(initialCache && initialCache.articles.length > 0),
+  );
+  const [likeCounts, setLikeCounts] = useState<Record<string, number>>(
+    () => initialCache?.likeCounts ?? {},
+  );
   const [likedIds, setLikedIds] = useState<string[]>(() => loadLikedArticleIds());
   const [likeBusyIds, setLikeBusyIds] = useState<Record<string, boolean>>({});
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
@@ -230,6 +303,17 @@ function PublicBlogShell() {
       if (loadedLikes !== null) setLikeCounts(loadedLikes);
       if (loadedNotifications !== null) setNotifications(loadedNotifications);
       if (loadedBooks !== null) setDigitalBooks(loadedBooks);
+      if (list !== null || loadedBooks !== null || loadedSettings !== null) {
+        const prev = readStorefrontCache();
+        writeStorefrontCache({
+          savedAt: Date.now(),
+          articles: list ?? prev?.articles ?? [],
+          digitalBooks: loadedBooks ?? prev?.digitalBooks ?? [],
+          notifications: loadedNotifications ?? prev?.notifications ?? [],
+          likeCounts: loadedLikes ?? prev?.likeCounts ?? {},
+          siteSettings: loadedSettings ?? prev?.siteSettings,
+        });
+      }
       if (list === null && loadedSettings === null) {
         setErrorNotice(
           'データの読み込み中にエラーが発生しました。時間をおいて再読み込みしても改善しない場合は、管理者にお問い合わせください。',
@@ -243,18 +327,15 @@ function PublicBlogShell() {
   }, []);
 
   const loadPublicBlog = useCallback(async () => {
-    setIsLoadingStorefront(true);
+    if (!initialCache || initialCache.articles.length === 0) {
+      setIsLoadingStorefront(true);
+    }
     try {
       await refreshPublicBlogSilently();
     } finally {
       setIsLoadingStorefront(false);
     }
-  }, [refreshPublicBlogSilently]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setMinSplashElapsed(true), 550);
-    return () => window.clearTimeout(timer);
-  }, []);
+  }, [initialCache, refreshPublicBlogSilently]);
 
   useEffect(() => {
     void loadPublicBlog();
@@ -266,7 +347,7 @@ function PublicBlogShell() {
       if (document.visibilityState === 'hidden') return;
       syncReadNotificationsFromStorage();
       const now = Date.now();
-      if (now - lastRefreshAt < 1500) return;
+      if (now - lastRefreshAt < 15000) return;
       lastRefreshAt = now;
       void refreshPublicBlogSilently();
     };
@@ -449,7 +530,7 @@ function PublicBlogShell() {
     [likeBusyIds, likedIds, likeCounts],
   );
 
-  const showInitialBrandLoader = isLoadingStorefront || !minSplashElapsed;
+  const showInitialBrandLoader = isLoadingStorefront;
 
   return (
     <div className="relative min-h-screen flex flex-col bg-white text-[#222222] dark:bg-[#111110] dark:text-[#F2F0EB] transition-colors duration-200">
@@ -467,7 +548,7 @@ function PublicBlogShell() {
         <MaintenanceView />
       ) : (
         <>
-          <AmbientPointerLight />
+          <AmbientSpatialFrames />
           <Header
             siteName={siteSettings.siteName}
             logoSrc={siteSettings.headerLogoImage}
@@ -523,6 +604,15 @@ function PublicBlogShell() {
             )}
 
             {route.view === 'article' && activeReadingArticle && (
+              <Suspense
+                fallback={
+                  <BrandLogoLoader
+                    variant="section"
+                    logoSrc={siteSettings.headerLogoImage}
+                    label="記事を読み込んでいます"
+                  />
+                }
+              >
                 <ArticleDetailView
                   settings={siteSettings}
                   article={activeReadingArticle}
@@ -538,13 +628,16 @@ function PublicBlogShell() {
                   onToggleBookmark={handleToggleBookmark}
                   onToggleLike={handleToggleLike}
                 />
-              )}
+              </Suspense>
+            )}
 
             {route.view === 'contact' && (
-              <ContactView
-                contactFormSetting={siteSettings.contactFormUrl}
-                onBackHome={() => navigateToStorefront('すべて')}
-              />
+              <Suspense fallback={null}>
+                <ContactView
+                  contactFormSetting={siteSettings.contactFormUrl}
+                  onBackHome={() => navigateToStorefront('すべて')}
+                />
+              </Suspense>
             )}
 
             {route.view === 'article' &&
@@ -613,21 +706,25 @@ function PublicBlogShell() {
             onOpenContact={navigateToContact}
           />
 
-          <DigitalBookReaderModal
-            book={activeDigitalBook}
-            onClose={() => {
-              setActiveBookId(null);
-              const url = new URL(window.location.href);
-              if (url.searchParams.has('book')) {
-                url.searchParams.delete('book');
-                window.history.replaceState(
-                  null,
-                  '',
-                  `${url.pathname}${url.search}`,
-                );
-              }
-            }}
-          />
+          {activeDigitalBook && (
+            <Suspense fallback={null}>
+              <DigitalBookReaderModal
+                book={activeDigitalBook}
+                onClose={() => {
+                  setActiveBookId(null);
+                  const url = new URL(window.location.href);
+                  if (url.searchParams.has('book')) {
+                    url.searchParams.delete('book');
+                    window.history.replaceState(
+                      null,
+                      '',
+                      `${url.pathname}${url.search}`,
+                    );
+                  }
+                }}
+              />
+            </Suspense>
+          )}
         </>
       )}
     </div>

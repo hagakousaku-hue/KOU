@@ -108,7 +108,7 @@ export function Header({
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-stone-200/70 dark:border-stone-800/80 bg-white/95 dark:bg-[#141413]/95 backdrop-blur-md shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
+    <header className="sticky top-0 z-30 border-b border-stone-200/70 dark:border-stone-800/80 bg-white/[0.98] dark:bg-[#141413]/[0.98] shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-3 sm:gap-8">
         {/* Zone 1: Brand logo image */}
         <motion.button

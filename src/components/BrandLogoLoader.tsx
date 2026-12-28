@@ -86,7 +86,7 @@ export function BrandLogoLoader({
       initial={false}
       exit={{
         opacity: 0,
-        transition: { duration: prefersReducedMotion ? 0.05 : 0.28, ease: 'easeOut' },
+        transition: { duration: prefersReducedMotion ? 0.04 : 0.12, ease: 'easeOut' },
       }}
       className={`${containerClass} ${className}`}
     >

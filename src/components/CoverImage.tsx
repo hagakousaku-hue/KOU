@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Laptop, Cpu, Sparkles, Monitor } from 'lucide-react';
 import { useResolvedMediaSrc } from '../lib/media';
 import type { ArticleCategory } from '../types/blog';
-import { BrandLogoLoader } from './BrandLogoLoader';
 
 interface CoverImageProps {
   src: string;
@@ -10,6 +9,7 @@ interface CoverImageProps {
   category: ArticleCategory;
   className?: string;
   fit?: 'contain' | 'cover';
+  priority?: boolean;
 }
 
 export function CoverImage({
@@ -18,6 +18,7 @@ export function CoverImage({
   category,
   className = '',
   fit = 'contain',
+  priority = false,
 }: CoverImageProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const { resolvedSrc, isLoading, hasError: mediaError } = useResolvedMediaSrc(src);
@@ -55,10 +56,9 @@ export function CoverImage({
 
   if (isLoading) {
     return (
-      <BrandLogoLoader
-        variant="media"
-        label={alt || '画像を読み込んでいます'}
-        className={className}
+      <div
+        aria-label={alt || '画像を読み込んでいます'}
+        className={`w-full h-full bg-stone-100 dark:bg-stone-900/90 ${className}`}
       />
     );
   }
@@ -68,6 +68,9 @@ export function CoverImage({
       key={resolvedSrc}
       src={resolvedSrc}
       alt={alt}
+      loading={priority ? 'eager' : 'lazy'}
+      decoding="async"
+      fetchPriority={priority ? 'high' : 'auto'}
       referrerPolicy="no-referrer"
       onError={() => setFailedSrc(resolvedSrc)}
       className={`w-full h-full ${fit === 'cover' ? 'object-cover' : 'object-contain'} ${className}`}

@@ -14,9 +14,12 @@ import type {
 } from '../types/blog';
 import { BrandLogoLoader } from './BrandLogoLoader';
 import { CoverImage } from './CoverImage';
+import { EditorialHeroChoreography } from './EditorialHeroChoreography';
 import { HomeFaqAccordion } from './HomeFaqAccordion';
 import { LikeButton } from './LikeButton';
 import {
+  EditorialDepthReveal,
+  EditorialFloatBadge,
   EditorialParallaxFrame,
   EditorialPointerCard,
 } from './PointerMotion';
@@ -400,11 +403,24 @@ export function StorefrontView({
     );
   }
 
-  // Home View: Exact 25wall.com "New | Popular" layout + clean Q&A
+  // Home View: Choreographed 3D Card Showcase + "New | Popular" layout + clean Q&A
   return (
-    <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-14 sm:pb-20">
-      {leadArticle ? (
-        <section aria-label="新着・人気記事">
+    <>
+      <EditorialHeroChoreography
+        articles={articles}
+        digitalBooks={digitalBooks}
+        onOpenArticle={onOpenArticle}
+        onOpenDigitalBook={onOpenDigitalBook}
+        onExploreClick={() => {
+          document
+            .getElementById('new-popular')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }}
+      />
+
+      <main className="max-w-[1140px] mx-auto px-4 sm:px-6 pt-10 sm:pt-14 pb-14 sm:pb-20">
+        {leadArticle ? (
+          <section id="new-popular" aria-label="新着・人気記事" className="scroll-mt-20">
           <div className="text-center mb-7 sm:mb-10">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#222222] dark:text-[#F2F0EB]">
               New <span className="font-normal text-stone-400 mx-1">|</span> Popular
@@ -431,7 +447,7 @@ export function StorefrontView({
                 </span>
               </div>
 
-              <EditorialPointerCard className="group" parallaxRange={12} tiltRange={3.5}>
+              <EditorialPointerCard className="group" parallaxRange={18} tiltRange={7}>
                 <button
                   type="button"
                   onClick={() => onOpenArticle(leadArticle.id)}
@@ -442,6 +458,7 @@ export function StorefrontView({
                       src={leadArticle.coverImage}
                       alt={leadArticle.title}
                       category={leadArticle.category}
+                      priority
                     />
                   </EditorialParallaxFrame>
                 </button>
@@ -543,31 +560,38 @@ export function StorefrontView({
                   initial={{ opacity: 0, y: 10, scale: 0.99 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.99 }}
-                  transition={{ duration: 0.19, ease: [0.16, 1, 0.3, 1] }}
+                  transition={{ duration: 0.13, ease: [0.16, 1, 0.3, 1] }}
                   className="space-y-4 sm:space-y-5"
                 >
                   {activeRightList.map((article) => (
                     <EditorialPointerCard
                       key={article.id}
+                      parallaxRange={11}
+                      tiltRange={6.5}
                       className="flex items-start gap-3 sm:gap-4 group"
                     >
-                      <button
-                        type="button"
-                        onClick={() => onOpenArticle(article.id)}
-                        className="relative block w-32 sm:w-48 aspect-video shrink-0 overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800/60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
-                      >
-                        <EditorialParallaxFrame>
-                          <CoverImage
-                            src={article.coverImage}
-                            alt={article.title}
-                            category={article.category}
-                          />
-                        </EditorialParallaxFrame>
-                        <span className="absolute top-0 left-0 inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-medium tracking-wide bg-[#161614]/50 text-[#F8F7F4] dark:bg-[#111110]/55 dark:text-[#F2F0EB] backdrop-blur-sm">
+                      <div className="relative w-32 sm:w-48 shrink-0" style={{ transformStyle: 'preserve-3d' }}>
+                        <button
+                          type="button"
+                          onClick={() => onOpenArticle(article.id)}
+                          className="relative block w-full aspect-video overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800/60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF] transition-shadow duration-200 group-hover:shadow-[0_12px_28px_-14px_rgba(22,22,20,0.28)] dark:group-hover:shadow-[0_12px_28px_-14px_rgba(0,0,0,0.65)]"
+                        >
+                          <EditorialParallaxFrame>
+                            <CoverImage
+                              src={article.coverImage}
+                              alt={article.title}
+                              category={article.category}
+                            />
+                          </EditorialParallaxFrame>
+                        </button>
+                        <EditorialFloatBadge
+                          depth={20}
+                          className="absolute top-0 left-0 inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-medium tracking-wide bg-[#161614]/82 text-[#F8F7F4] dark:bg-[#111110]/86 dark:text-[#F2F0EB] shadow-sm"
+                        >
                           <Folder className="w-2.5 h-2.5 shrink-0" />
                           <span>{article.category}</span>
-                        </span>
-                      </button>
+                        </EditorialFloatBadge>
+                      </div>
 
                       <div className="min-w-0 flex-1 pt-0.5">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-stone-500 dark:text-stone-400 mb-1">
@@ -611,10 +635,11 @@ export function StorefrontView({
         </p>
       )}
 
-      <section
-        aria-label="YouTube動画"
-        className="mt-12 pt-10 sm:mt-16 sm:pt-14 border-t border-stone-200/70 dark:border-stone-800/70"
-      >
+      <EditorialDepthReveal>
+        <section
+          aria-label="YouTube動画"
+          className="mt-12 pt-10 sm:mt-16 sm:pt-14 border-t border-stone-200/70 dark:border-stone-800/70"
+        >
         <div className="relative text-center mb-7 sm:mb-10">
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#222222] dark:text-[#F2F0EB]">
             YouTube
@@ -814,91 +839,145 @@ export function StorefrontView({
             )}
           </div>
         )}
-      </section>
+        </section>
+      </EditorialDepthReveal>
 
       {digitalBooks.length > 0 && (
-        <section
-          aria-label="デジタル本"
-          className="mt-12 pt-10 sm:mt-16 sm:pt-14 border-t border-stone-200/70 dark:border-stone-800/70"
-        >
-          <div className="text-center mb-7 sm:mb-10">
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#222222] dark:text-[#F2F0EB]">
-              Digital Books
-            </h2>
-            <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-              デジタル本
-            </p>
-            <div
-              aria-hidden="true"
-              className="w-8 h-px bg-stone-400 dark:bg-stone-600 mx-auto mt-3.5"
-            />
-          </div>
-
-          <div
-            className={
-              digitalBooks.length === 1
-                ? 'max-w-[360px] mx-auto'
-                : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7'
-            }
+        <EditorialDepthReveal>
+          <section
+            aria-label="デジタル本"
+            className="mt-12 pt-10 sm:mt-16 sm:pt-14 border-t border-stone-200/70 dark:border-stone-800/70"
           >
-            {digitalBooks.map((book) => (
-              <EditorialPointerCard key={book.id} className="group">
-                <button
-                  type="button"
-                  onClick={() => onOpenDigitalBook?.(book)}
-                  className="relative block w-full aspect-video overflow-hidden bg-stone-100 dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800/60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
+            <div className="text-center mb-7 sm:mb-10">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#222222] dark:text-[#F2F0EB]">
+                Digital Books
+              </h2>
+              <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                デジタル本
+              </p>
+              <div
+                aria-hidden="true"
+                className="w-8 h-px bg-stone-400 dark:bg-stone-600 mx-auto mt-3.5"
+              />
+            </div>
+
+            <div
+              className={
+                digitalBooks.length === 1
+                  ? 'max-w-[360px] mx-auto'
+                  : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7'
+              }
+            >
+              {digitalBooks.map((book) => (
+                <EditorialPointerCard
+                  key={book.id}
+                  className="group"
+                  parallaxRange={14}
+                  tiltRange={8.5}
                 >
-                  <EditorialParallaxFrame>
-                    <CoverImage
-                      src={book.coverImage}
-                      alt={book.title}
-                      category={book.category}
-                    />
-                  </EditorialParallaxFrame>
-                  <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium bg-[#161614]/70 text-[#F8F7F4] backdrop-blur-xs">
-                    <BookOpen className="w-3 h-3 shrink-0" />
-                    <span className="font-mono-tabular">{book.pageCount}P</span>
-                  </span>
-                </button>
-
-                <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400">
-                  <span className="inline-flex items-center gap-1 font-medium text-[#1E40AF] dark:text-[#93C5FD]">
-                    <BookOpen className="w-3 h-3" />
-                    <span>{book.category}</span>
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1 font-mono-tabular text-stone-400 dark:text-stone-500">
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>{book.publishedAt}</span>
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono-tabular text-stone-400 dark:text-stone-500">
-                    {book.pageCount}ページ
-                  </span>
-                </div>
-
-                <h3 className="text-base font-bold leading-snug mt-1.5 text-[#222222] dark:text-[#F2F0EB] line-clamp-2">
-                  <button
-                    type="button"
-                    onClick={() => onOpenDigitalBook?.(book)}
-                    className="text-left hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors cursor-pointer"
+                  {/* Bold Standing Physical 3D Hardcover Book Volume (preserves exact 16:9 cover footprint) */}
+                  <div
+                    className={`relative transition-transform duration-300 ease-out [transform:perspective(1000px)_rotateY(0deg)_rotateX(0deg)] ${
+                      book.readingDirection === 'rtl'
+                        ? 'sm:[transform:perspective(1000px)_rotateY(10deg)_rotateX(3deg)] sm:group-hover:[transform:perspective(1000px)_rotateY(2deg)_rotateX(0deg)_translateZ(20px)]'
+                        : 'sm:[transform:perspective(1000px)_rotateY(-10deg)_rotateX(3deg)] sm:group-hover:[transform:perspective(1000px)_rotateY(-2deg)_rotateX(0deg)_translateZ(20px)]'
+                    }`}
+                    style={{ transformStyle: 'preserve-3d' }}
                   >
-                    {book.title}
-                  </button>
-                </h3>
+                    {/* Side stacked paper block thickness */}
+                    <div
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-y-[3px] w-[10px] transition-all duration-300 ${
+                        book.readingDirection === 'rtl'
+                          ? '-left-[10px] rounded-l-[2px] bg-[repeating-linear-gradient(to_right,#C8C2B6_0px,#C8C2B6_1px,#F4F1EB_1px,#F4F1EB_2px)] dark:bg-[repeating-linear-gradient(to_right,#2A2824_0px,#2A2824_1px,#5A564F_1px,#5A564F_2px)] shadow-[inset_-2px_0_4px_rgba(0,0,0,0.16)]'
+                          : '-right-[10px] rounded-r-[2px] bg-[repeating-linear-gradient(to_left,#C8C2B6_0px,#C8C2B6_1px,#F4F1EB_1px,#F4F1EB_2px)] dark:bg-[repeating-linear-gradient(to_left,#2A2824_0px,#2A2824_1px,#5A564F_1px,#5A564F_2px)] shadow-[inset_2px_0_4px_rgba(0,0,0,0.16)]'
+                      }`}
+                    />
+                    {/* Bottom stacked paper block thickness */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-[3px] -bottom-[7px] h-[7px] rounded-b-[2px] bg-[repeating-linear-gradient(to_top,#C2BCB0_0px,#C2BCB0_1px,#EFECE4_1px,#EFECE4_2px)] dark:bg-[repeating-linear-gradient(to_top,#24221E_0px,#24221E_1px,#4D4943_1px,#4D4943_2px)] opacity-95"
+                    />
+                    {/* Lightweight radial-gradient desk cast shadow (no GPU blur pass) */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-x-2 -bottom-4 h-7 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.28)_0%,rgba(0,0,0,0.09)_50%,transparent_75%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.62)_0%,rgba(0,0,0,0.2)_50%,transparent_75%)] transition-transform duration-200 group-hover:scale-[1.05] group-hover:translate-y-1"
+                    />
 
-                {book.description && (
-                  <p className="mt-2 text-xs text-stone-500 dark:text-stone-400 leading-relaxed line-clamp-2">
-                    {book.description}
-                  </p>
-                )}
-              </EditorialPointerCard>
-            ))}
-          </div>
-        </section>
+                    <button
+                      type="button"
+                      onClick={() => onOpenDigitalBook?.(book)}
+                      className="relative block w-full aspect-video overflow-hidden rounded-[3px] bg-stone-100 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-700/75 shadow-[0_18px_34px_-14px_rgba(22,22,20,0.34)] dark:shadow-[0_22px_40px_-14px_rgba(0,0,0,0.78)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E40AF]"
+                    >
+                      <EditorialParallaxFrame>
+                        <CoverImage
+                          src={book.coverImage}
+                          alt={book.title}
+                          category={book.category}
+                        />
+                      </EditorialParallaxFrame>
+                      {/* Pronounced hardcover spine crease */}
+                      <div
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute inset-y-0 w-7 ${
+                          book.readingDirection === 'rtl'
+                            ? 'right-0 bg-gradient-to-l from-black/[0.28] via-white/[0.16] to-transparent'
+                            : 'left-0 bg-gradient-to-r from-black/[0.28] via-white/[0.16] to-transparent'
+                        }`}
+                      />
+                    </button>
+
+                    <EditorialFloatBadge
+                      depth={24}
+                      className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium bg-[#161614]/86 text-[#F8F7F4] shadow-md"
+                    >
+                      <BookOpen className="w-3 h-3 shrink-0" />
+                      <span className="font-mono-tabular">{book.pageCount}P</span>
+                    </EditorialFloatBadge>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400">
+                    <span className="inline-flex items-center gap-1 font-medium text-[#1E40AF] dark:text-[#93C5FD]">
+                      <BookOpen className="w-3 h-3" />
+                      <span>{book.category}</span>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 font-mono-tabular text-stone-400 dark:text-stone-500">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>{book.publishedAt}</span>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-tabular text-stone-400 dark:text-stone-500">
+                      {book.pageCount}ページ
+                    </span>
+                  </div>
+
+                  <h3 className="text-base font-bold leading-snug mt-1.5 text-[#222222] dark:text-[#F2F0EB] line-clamp-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpenDigitalBook?.(book)}
+                      className="text-left hover:text-[#1E40AF] dark:hover:text-[#93C5FD] transition-colors cursor-pointer"
+                    >
+                      {book.title}
+                    </button>
+                  </h3>
+
+                  {book.description && (
+                    <p className="mt-2 text-xs text-stone-500 dark:text-stone-400 leading-relaxed line-clamp-2">
+                      {book.description}
+                    </p>
+                  )}
+                </EditorialPointerCard>
+              ))}
+            </div>
+          </section>
+        </EditorialDepthReveal>
       )}
 
-      <HomeFaqAccordion items={faqItems} onOpenContact={onOpenContact} />
-    </main>
+      <EditorialDepthReveal>
+        <HomeFaqAccordion items={faqItems} onOpenContact={onOpenContact} />
+      </EditorialDepthReveal>
+      </main>
+    </>
   );
 }

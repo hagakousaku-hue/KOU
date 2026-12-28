@@ -555,7 +555,7 @@ function AdminShell() {
           </div>
         </div>
       ) : (
-        <header className="sticky top-0 z-30 border-b border-stone-200/80 dark:border-stone-800/80 bg-white/95 dark:bg-[#141413]/95 backdrop-blur-md">
+        <header className="sticky top-0 z-30 border-b border-stone-200/80 dark:border-stone-800/80 bg-white/[0.98] dark:bg-[#141413]/[0.98]">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
           <button
             type="button"
