@@ -214,6 +214,11 @@
           "type": "string",
           "maxLength": 300
         },
+        "socialLine": {
+          "type": "string",
+          "description": "Optional official LINE account URL displayed in the site SNS links.",
+          "maxLength": 300
+        },
         "announcementText": {
           "type": "string",
           "maxLength": 120

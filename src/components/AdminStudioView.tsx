@@ -1432,6 +1432,27 @@ export function AdminStudioView({
                     className="w-full px-3 py-1.5 text-xs font-mono-tabular rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50"
                   />
                 </div>
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="setting-social-line"
+                    className="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1"
+                  >
+                    LINE (公式アカウント) URL
+                  </label>
+                  <input
+                    id="setting-social-line"
+                    type="url"
+                    value={draftSettings.socialLine}
+                    onChange={(e) =>
+                      setDraftSettings({
+                        ...draftSettings,
+                        socialLine: e.target.value.slice(0, SITE_SETTINGS_LIMITS.socialUrlMax),
+                      })
+                    }
+                    placeholder="https://lin.ee/xxxxxxx"
+                    className="w-full px-3 py-1.5 text-xs font-mono-tabular rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/50"
+                  />
+                </div>
               </div>
             </div>
 

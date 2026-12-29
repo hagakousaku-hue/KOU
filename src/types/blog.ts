@@ -213,6 +213,7 @@ export interface SiteSettings {
   socialInstagram: string;
   socialTiktok: string;
   socialYoutube: string;
+  socialLine: string;
   announcementText: string;
   announcementUrl: string;
   contactSiteUrl: string;
@@ -261,6 +262,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   socialInstagram: 'https://www.instagram.com/',
   socialTiktok: 'https://www.tiktok.com/',
   socialYoutube: 'https://www.youtube.com/',
+  socialLine: '',
   announcementText: 'Apple製品・ガジェット・AI活用の最新レビューを公開中！',
   announcementUrl: '',
   contactSiteUrl: 'https://sites.google.com/view/kou-gadget/',

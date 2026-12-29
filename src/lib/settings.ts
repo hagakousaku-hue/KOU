@@ -168,6 +168,7 @@ export function sanitizeSiteSettings(input: SiteSettings): SiteSettings {
     socialInstagram: sanitizeSafeUrl(input.socialInstagram, ''),
     socialTiktok: sanitizeSafeUrl(input.socialTiktok, ''),
     socialYoutube: sanitizeSafeUrl(input.socialYoutube, ''),
+    socialLine: sanitizeSafeUrl(input.socialLine ?? '', ''),
     announcementText: input.announcementText
       .trim()
       .slice(0, SITE_SETTINGS_LIMITS.announcementTextMax),
@@ -229,6 +230,10 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
         typeof data.socialYoutube === 'string'
           ? data.socialYoutube
           : DEFAULT_SITE_SETTINGS.socialYoutube,
+      socialLine:
+        typeof data.socialLine === 'string'
+          ? data.socialLine
+          : DEFAULT_SITE_SETTINGS.socialLine,
       announcementText:
         typeof data.announcementText === 'string'
           ? data.announcementText

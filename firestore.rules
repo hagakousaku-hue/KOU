@@ -154,7 +154,7 @@ service cloud.firestore {
       ]) && data.keys().hasOnly([
         'siteName', 'siteSubtitle', 'authorName',
         'authorRole', 'authorBio', 'profileCoverImage', 'profileAvatarImage', 'headerLogoImage',
-        'socialX', 'socialInstagram', 'socialTiktok', 'socialYoutube',
+        'socialX', 'socialInstagram', 'socialTiktok', 'socialYoutube', 'socialLine',
         'announcementText', 'announcementUrl',
         'contactSiteUrl', 'contactFormUrl', 'youtubeVideos',
         'youtubeSliderIntervalSec', 'faqItems',
@@ -175,6 +175,7 @@ service cloud.firestore {
       data.socialInstagram is string && data.socialInstagram.size() <= 300 &&
       data.socialTiktok is string && data.socialTiktok.size() <= 300 &&
       data.socialYoutube is string && data.socialYoutube.size() <= 300 &&
+      (!('socialLine' in data) || (data.socialLine is string && data.socialLine.size() <= 300)) &&
       data.announcementText is string && data.announcementText.size() <= 120 &&
       data.announcementUrl is string && data.announcementUrl.size() <= 300 &&
       data.contactSiteUrl is string && data.contactSiteUrl.size() <= 500 &&
@@ -456,7 +457,7 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly([
           'siteName', 'siteSubtitle', 'authorName',
           'authorRole', 'authorBio', 'profileCoverImage', 'profileAvatarImage', 'headerLogoImage',
-          'socialX', 'socialInstagram', 'socialTiktok', 'socialYoutube',
+          'socialX', 'socialInstagram', 'socialTiktok', 'socialYoutube', 'socialLine',
           'announcementText', 'announcementUrl',
           'contactSiteUrl', 'contactFormUrl', 'youtubeVideos',
           'youtubeSliderIntervalSec', 'faqItems',

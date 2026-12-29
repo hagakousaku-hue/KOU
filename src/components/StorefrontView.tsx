@@ -1053,83 +1053,164 @@ export function StorefrontView({
           aria-label="月刊スペース"
           className="mt-12 pt-10 sm:mt-16 sm:pt-14 border-t border-stone-200/70 dark:border-stone-800/70"
         >
-          <div className="text-center mb-7 sm:mb-10">
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#222222] dark:text-[#F2F0EB]">
-              Monthly
-            </h2>
-            <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-              月刊スペース
-            </p>
-            <div
-              aria-hidden="true"
-              className="w-8 h-px bg-stone-400 dark:bg-stone-600 mx-auto mt-3.5"
-            />
-          </div>
+          <div className="relative overflow-hidden py-6 sm:py-10">
+            <div aria-hidden="true" className="monthly-bg-backdrop">
+              <span
+                className="monthly-bg-square left-[8%] w-[100px] h-[100px] sm:w-[136px] sm:h-[136px]"
+                style={
+                  {
+                    '--sq-radius': '18px',
+                    '--sq-rot-start': '32deg',
+                    '--sq-rot-end': '74deg',
+                    '--sq-drift-x': '24px',
+                    '--sq-duration': '13s',
+                    '--sq-delay': '-2s',
+                    '--sq-opacity': '1',
+                  } as CSSProperties
+                }
+              />
+              <span
+                className="monthly-bg-square right-[5%] w-[124px] h-[124px] sm:w-[168px] sm:h-[168px]"
+                style={
+                  {
+                    '--sq-radius': '22px',
+                    '--sq-rot-start': '18deg',
+                    '--sq-rot-end': '-20deg',
+                    '--sq-drift-x': '-24px',
+                    '--sq-duration': '15s',
+                    '--sq-delay': '-8s',
+                    '--sq-opacity': '0.95',
+                  } as CSSProperties
+                }
+              />
+              <span
+                className="monthly-bg-square monthly-bg-square--soft left-[2%] w-[88px] h-[88px] sm:w-[116px] sm:h-[116px]"
+                style={
+                  {
+                    '--sq-radius': '16px',
+                    '--sq-rot-start': '44deg',
+                    '--sq-rot-end': '86deg',
+                    '--sq-drift-x': '28px',
+                    '--sq-duration': '16s',
+                    '--sq-delay': '-11s',
+                    '--sq-opacity': '0.9',
+                  } as CSSProperties
+                }
+              />
+              <span
+                className="monthly-bg-square monthly-bg-square--soft left-[42%] w-[92px] h-[92px] sm:w-[124px] sm:h-[124px]"
+                style={
+                  {
+                    '--sq-radius': '17px',
+                    '--sq-rot-start': '-16deg',
+                    '--sq-rot-end': '24deg',
+                    '--sq-drift-x': '-16px',
+                    '--sq-duration': '18s',
+                    '--sq-delay': '-5s',
+                    '--sq-opacity': '0.85',
+                  } as CSSProperties
+                }
+              />
+              <span
+                className="monthly-bg-square right-[22%] w-[68px] h-[68px] sm:w-[92px] sm:h-[92px]"
+                style={
+                  {
+                    '--sq-radius': '14px',
+                    '--sq-rot-start': '36deg',
+                    '--sq-rot-end': '78deg',
+                    '--sq-drift-x': '18px',
+                    '--sq-duration': '12s',
+                    '--sq-delay': '-6.5s',
+                    '--sq-opacity': '0.9',
+                  } as CSSProperties
+                }
+              />
+              <span
+                className="monthly-bg-square monthly-bg-square--soft left-[26%] w-[60px] h-[60px] sm:w-[80px] sm:h-[80px]"
+                style={
+                  {
+                    '--sq-radius': '12px',
+                    '--sq-rot-start': '-28deg',
+                    '--sq-rot-end': '12deg',
+                    '--sq-drift-x': '20px',
+                    '--sq-duration': '14s',
+                    '--sq-delay': '-12.5s',
+                    '--sq-opacity': '0.85',
+                  } as CSSProperties
+                }
+              />
+            </div>
 
-          {monthlyArticles.length === 0 ? (
-            <div className="max-w-xl mx-auto rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-stone-50/70 dark:bg-[#161614] px-6 py-10 text-center">
-              <div className="w-11 h-11 rounded-full bg-white dark:bg-[#181816] border border-stone-200/80 dark:border-stone-700/80 mx-auto flex items-center justify-center text-[#161614] dark:text-[#F2F0EB]">
-                <Calendar className="w-5 h-5" />
-              </div>
-              <p className="mt-4 text-sm font-bold text-[#222222] dark:text-[#F2F0EB]">
-                月刊スペース
-              </p>
-              <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
-                毎月1回更新の特集記事を準備中です。
-              </p>
-            </div>
-          ) : monthlyArticles.length === 1 ? (
-            <div className="max-w-[360px] mx-auto">
-              {renderMonthlyCard(monthlyArticles[0])}
-            </div>
-          ) : monthlyArticles.length === 2 ? (
-            <div className="max-w-3xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-7">
-              {monthlyArticles.map((article) => (
-                <div key={article.id}>{renderMonthlyCard(article)}</div>
-              ))}
-            </div>
-          ) : monthlyArticles.length === 3 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
-              {monthlyArticles.map((article) => (
-                <div key={article.id}>{renderMonthlyCard(article)}</div>
-              ))}
-            </div>
-          ) : (
-            <div className="relative">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-14 z-10 bg-gradient-to-r from-white dark:from-[#111110] to-transparent"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-14 z-10 bg-gradient-to-l from-white dark:from-[#111110] to-transparent"
-              />
-              <div className="monthly-marquee-viewport no-scrollbar">
+            <div className="relative z-10">
+              <div className="text-center mb-7 sm:mb-10">
+                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#222222] dark:text-[#F2F0EB]">
+                  Monthly
+                </h2>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                  月刊スペース
+                </p>
                 <div
-                  className="monthly-marquee-track"
-                  style={
-                    {
-                      '--monthly-marquee-duration': `${Math.max(24, monthlyArticles.length * 7)}s`,
-                    } as CSSProperties
-                  }
-                >
+                  aria-hidden="true"
+                  className="w-8 h-px bg-stone-400 dark:bg-stone-600 mx-auto mt-3.5"
+                />
+              </div>
+
+              {monthlyArticles.length === 0 ? (
+                <div className="max-w-xl mx-auto rounded-xl border border-stone-200/80 dark:border-stone-800/80 bg-white/85 dark:bg-[#161614]/85 px-6 py-10 text-center">
+                  <div className="w-11 h-11 rounded-full bg-white dark:bg-[#181816] border border-stone-200/80 dark:border-stone-700/80 mx-auto flex items-center justify-center text-[#161614] dark:text-[#F2F0EB]">
+                    <Calendar className="w-5 h-5" />
+                  </div>
+                  <p className="mt-4 text-sm font-bold text-[#222222] dark:text-[#F2F0EB]">
+                    月刊スペース
+                  </p>
+                  <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
+                    毎月1回更新の特集記事を準備中です。
+                  </p>
+                </div>
+              ) : monthlyArticles.length === 1 ? (
+                <div className="max-w-[360px] mx-auto">
+                  {renderMonthlyCard(monthlyArticles[0])}
+                </div>
+              ) : monthlyArticles.length === 2 ? (
+                <div className="max-w-3xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-7">
                   {monthlyArticles.map((article) => (
-                    <div key={`orig-${article.id}`} className="shrink-0">
-                      {renderMonthlyCard(article, false)}
-                    </div>
-                  ))}
-                  {monthlyArticles.map((article) => (
-                    <div
-                      key={`dup-${article.id}`}
-                      className="shrink-0 monthly-marquee-duplicate"
-                    >
-                      {renderMonthlyCard(article, true)}
-                    </div>
+                    <div key={article.id}>{renderMonthlyCard(article)}</div>
                   ))}
                 </div>
-              </div>
+              ) : monthlyArticles.length === 3 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
+                  {monthlyArticles.map((article) => (
+                    <div key={article.id}>{renderMonthlyCard(article)}</div>
+                  ))}
+                </div>
+              ) : (
+                <div className="monthly-marquee-viewport no-scrollbar -mx-2 px-2">
+                  <div
+                    className="monthly-marquee-track"
+                    style={
+                      {
+                        '--monthly-marquee-duration': `${Math.max(24, monthlyArticles.length * 7)}s`,
+                      } as CSSProperties
+                    }
+                  >
+                    {monthlyArticles.map((article) => (
+                      <div key={`orig-${article.id}`} className="shrink-0">
+                        {renderMonthlyCard(article, false)}
+                      </div>
+                    ))}
+                    {monthlyArticles.map((article) => (
+                      <div
+                        key={`dup-${article.id}`}
+                        className="shrink-0 monthly-marquee-duplicate"
+                      >
+                        {renderMonthlyCard(article, true)}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </section>
       </EditorialDepthReveal>
 
