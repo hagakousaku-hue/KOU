@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ExternalLink, Mail } from 'lucide-react';
+import type { VoiceItem } from '../types/blog';
+import { VoicesMarqueeSection } from './VoicesMarqueeSection';
 
 interface ContactViewProps {
   contactFormSetting: string;
+  voices?: VoiceItem[];
   onBackHome: () => void;
 }
 
@@ -39,6 +42,7 @@ export function resolveFormrunDirectUrl(rawValue: string): string {
 
 export function ContactView({
   contactFormSetting,
+  voices = [],
   onBackHome,
 }: ContactViewProps) {
   const formId = useMemo(
@@ -110,7 +114,7 @@ export function ContactView({
   }, [formId]);
 
   return (
-    <main className="max-w-[820px] mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-16 sm:pb-24">
+    <main className="max-w-[1040px] mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-16 sm:pb-24">
       <div className="pb-4 sm:pb-5 border-b border-stone-200/80 dark:border-stone-800/80">
         <button
           type="button"
@@ -122,7 +126,7 @@ export function ContactView({
         </button>
       </div>
 
-      <section className="pt-8">
+      <section className="pt-8 max-w-[820px] mx-auto">
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1E40AF] dark:text-[#93C5FD]">
             <Mail className="w-3.5 h-3.5" />
@@ -189,6 +193,8 @@ export function ContactView({
           </div>
         </div>
       </section>
+
+      <VoicesMarqueeSection voices={voices} />
     </main>
   );
 }

@@ -10,6 +10,7 @@ import type {
   ArticleCategory,
   DigitalBook,
   FaqItem,
+  VoiceItem,
   YouTubeVideoItem,
 } from '../types/blog';
 import { BrandLogoLoader } from './BrandLogoLoader';
@@ -23,6 +24,7 @@ import {
   EditorialPointerCard,
 } from './PointerMotion';
 import { SiteLogoImage } from './SiteLogoImage';
+import { VoicesMarqueeSection } from './VoicesMarqueeSection';
 import { YouTubeEmbed } from './YouTubeEmbed';
 
 interface StorefrontViewProps {
@@ -35,6 +37,7 @@ interface StorefrontViewProps {
   youtubeVideos?: YouTubeVideoItem[];
   youtubeSliderIntervalSec?: number;
   faqItems?: FaqItem[];
+  voices?: VoiceItem[];
   digitalBooks?: DigitalBook[];
   socialYoutube?: string;
   likeCounts?: Record<string, number>;
@@ -57,6 +60,7 @@ export function StorefrontView({
   youtubeVideos = [],
   youtubeSliderIntervalSec = 5,
   faqItems,
+  voices = [],
   digitalBooks = [],
   socialYoutube = '',
   likeCounts = {},
@@ -1216,6 +1220,10 @@ export function StorefrontView({
 
       <EditorialDepthReveal>
         <HomeFaqAccordion items={faqItems} onOpenContact={onOpenContact} />
+      </EditorialDepthReveal>
+
+      <EditorialDepthReveal>
+        <VoicesMarqueeSection voices={voices} onOpenContact={onOpenContact} />
       </EditorialDepthReveal>
     </main>
   );

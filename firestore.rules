@@ -328,6 +328,34 @@ service cloud.firestore {
       data.updatedAt is timestamp;
     }
 
+    function isValidVoiceTagList(tags) {
+      return tags is list && tags.size() <= 4 && (
+        tags.size() == 0 || (tags[0] is string && tags[0].size() >= 1 && tags[0].size() <= 30)
+      );
+    }
+
+    function isValidVoice(data) {
+      return data.keys().hasAll([
+        'name', 'role', 'subText', 'comment', 'avatarImage', 'socialUrl',
+        'tags', 'isActive', 'authorId', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'name', 'role', 'subText', 'comment', 'avatarImage', 'socialUrl',
+        'tags', 'isActive', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+      data.role is string && data.role.size() <= 80 &&
+      data.subText is string && data.subText.size() <= 60 &&
+      data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 800 &&
+      data.avatarImage is string && data.avatarImage.size() <= 1000 &&
+      data.socialUrl is string && data.socialUrl.size() <= 300 &&
+      (data.socialUrl == '' || data.socialUrl.matches('^https?://.*')) &&
+      isValidVoiceTagList(data.tags) &&
+      data.isActive is bool &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
     function isValidArticleStock(data) {
       return data.keys().hasAll([
         'title', 'category', 'content', 'referenceUrl',
@@ -576,6 +604,35 @@ service cloud.firestore {
         );
 
       allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    match /voices/{voiceId} {
+      allow get: if isValidId(voiceId) && (isAdmin() || (resource != null && existing().isActive == true));
+      allow list: if isAdmin() || existing().isActive == true;
+
+      allow create: if isAdmin() &&
+        isValidId(voiceId) &&
+        isValidVoice(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(voiceId) &&
+        isValidVoice(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'subText', 'comment', 'avatarImage', 'socialUrl',
+            'tags', 'isActive', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'isActive', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isAdmin() && isValidId(voiceId);
     }
 
     match /article_stocks/{stockId} {

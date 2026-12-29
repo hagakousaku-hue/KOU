@@ -30,6 +30,7 @@ import {
 import { getCachedHeaderLogoRef, subscribeHeaderLogoChange } from './lib/brandLogo';
 import { fetchActiveNotifications } from './lib/notifications';
 import { fetchSiteSettings } from './lib/settings';
+import { fetchActiveVoices } from './lib/voices';
 import {
   DEFAULT_SITE_SETTINGS,
   type Article,
@@ -37,6 +38,7 @@ import {
   type DigitalBook,
   type NotificationItem,
   type SiteSettings,
+  type VoiceItem,
 } from './types/blog';
 
 const BOOKMARKS_KEY = 'monolith_bookmarks_v1';
@@ -50,6 +52,7 @@ interface StorefrontCachePayload {
   articles: Article[];
   digitalBooks: DigitalBook[];
   notifications: NotificationItem[];
+  voices: VoiceItem[];
   likeCounts: Record<string, number>;
   siteSettings?: SiteSettings;
 }
@@ -65,6 +68,7 @@ function readStorefrontCache(): StorefrontCachePayload | null {
       articles: parsed.articles,
       digitalBooks: Array.isArray(parsed.digitalBooks) ? parsed.digitalBooks : [],
       notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+      voices: Array.isArray(parsed.voices) ? parsed.voices : [],
       likeCounts:
         parsed.likeCounts && typeof parsed.likeCounts === 'object'
           ? parsed.likeCounts
@@ -199,6 +203,9 @@ function PublicBlogShell() {
   const [notifications, setNotifications] = useState<NotificationItem[]>(
     () => initialCache?.notifications ?? [],
   );
+  const [voices, setVoices] = useState<VoiceItem[]>(
+    () => initialCache?.voices ?? [],
+  );
   const [isLoadingStorefront, setIsLoadingStorefront] = useState(
     () => !(initialCache && initialCache.articles.length > 0),
   );
@@ -290,25 +297,29 @@ function PublicBlogShell() {
         loadedLikes,
         loadedNotifications,
         loadedBooks,
+        loadedVoices,
       ] = await Promise.all([
         fetchPublishedArticles().catch(() => null),
         fetchSiteSettings().catch(() => null),
         fetchAllArticleLikes().catch(() => null),
         fetchActiveNotifications().catch(() => null),
         fetchPublishedDigitalBooks().catch(() => null),
+        fetchActiveVoices().catch(() => null),
       ]);
       if (list !== null) setPublishedArticles(list);
       if (loadedSettings !== null) setSiteSettings(loadedSettings);
       if (loadedLikes !== null) setLikeCounts(loadedLikes);
       if (loadedNotifications !== null) setNotifications(loadedNotifications);
       if (loadedBooks !== null) setDigitalBooks(loadedBooks);
-      if (list !== null || loadedBooks !== null || loadedSettings !== null) {
+      if (loadedVoices !== null) setVoices(loadedVoices);
+      if (list !== null || loadedBooks !== null || loadedSettings !== null || loadedVoices !== null) {
         const prev = readStorefrontCache();
         writeStorefrontCache({
           savedAt: Date.now(),
           articles: list ?? prev?.articles ?? [],
           digitalBooks: loadedBooks ?? prev?.digitalBooks ?? [],
           notifications: loadedNotifications ?? prev?.notifications ?? [],
+          voices: loadedVoices ?? prev?.voices ?? [],
           likeCounts: loadedLikes ?? prev?.likeCounts ?? {},
           siteSettings: loadedSettings ?? prev?.siteSettings,
         });
@@ -581,6 +592,7 @@ function PublicBlogShell() {
                 youtubeVideos={siteSettings.youtubeVideos}
                 youtubeSliderIntervalSec={siteSettings.youtubeSliderIntervalSec}
                 faqItems={siteSettings.faqItems}
+                voices={voices}
                 digitalBooks={digitalBooks}
                 socialYoutube={siteSettings.socialYoutube}
                 likeCounts={likeCounts}
@@ -633,6 +645,7 @@ function PublicBlogShell() {
               <Suspense fallback={null}>
                 <ContactView
                   contactFormSetting={siteSettings.contactFormUrl}
+                  voices={voices}
                   onBackHome={() => navigateToStorefront('すべて')}
                 />
               </Suspense>

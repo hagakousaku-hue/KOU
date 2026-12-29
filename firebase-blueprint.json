@@ -694,6 +694,57 @@
         }
       },
       "required": ["pageNumber", "dataUrl", "width", "height", "authorId", "createdAt"]
+    },
+    "VoiceItem": {
+      "title": "VoiceItem",
+      "description": "Reader testimonial or review card displayed in the opposing 2-column vertical marquee on Home (below Q&A) and Contact pages.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "subText": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "comment": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "avatarImage": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "socialUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 4 short tag labels displayed at the bottom of the card."
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "role", "subText", "comment", "avatarImage", "socialUrl", "tags", "isActive", "authorId", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -744,6 +795,12 @@
         "$ref": "#/entities/NotificationItem"
       },
       "description": "Header bell notifications. Publicly readable when isActive is true; full read/write restricted to verified blog admins."
+    },
+    "/voices/{voiceId}": {
+      "schema": {
+        "$ref": "#/entities/VoiceItem"
+      },
+      "description": "Reader voices and testimonials. Publicly readable when isActive is true; full read/write restricted to verified blog admins."
     },
     "/article_stocks/{stockId}": {
       "schema": {

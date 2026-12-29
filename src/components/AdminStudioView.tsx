@@ -16,6 +16,7 @@ import {
   Heart,
   LogIn,
   LogOut,
+  MessageSquareQuote,
   PauseCircle,
   Pencil,
   PlayCircle,
@@ -52,10 +53,13 @@ import {
   type NotificationFormInput,
   type NotificationItem,
   type SiteSettings,
+  type VoiceFormInput,
+  type VoiceItem,
 } from '../types/blog';
 import { AdminArticleStocksManager } from './AdminArticleStocksManager';
 import { AdminDigitalBooksManager } from './AdminDigitalBooksManager';
 import { AdminNotificationsManager } from './AdminNotificationsManager';
+import { AdminVoicesManager } from './AdminVoicesManager';
 import { BrandLogoLoader } from './BrandLogoLoader';
 import { CoverImage } from './CoverImage';
 import { GeminiStudioPanel } from './GeminiStudioPanel';
@@ -67,6 +71,7 @@ export type AdminStudioTab =
   | 'stocks'
   | 'books'
   | 'notifications'
+  | 'voices'
   | 'assistant'
   | 'profile';
 
@@ -78,6 +83,7 @@ interface AdminStudioViewProps {
   stocks: ArticleStock[];
   digitalBooks: DigitalBook[];
   notifications: NotificationItem[];
+  voices: VoiceItem[];
   likeCounts?: Record<string, number>;
   siteSettings: SiteSettings;
   isLoading: boolean;
@@ -111,6 +117,9 @@ interface AdminStudioViewProps {
   ) => Promise<void>;
   onToggleNotificationActive: (item: NotificationItem) => Promise<void>;
   onDeleteNotification: (id: string) => Promise<void>;
+  onSaveVoice: (input: VoiceFormInput, existingId?: string) => Promise<void>;
+  onToggleVoiceActive: (item: VoiceItem) => Promise<void>;
+  onDeleteVoice: (id: string) => Promise<void>;
   onRefreshDigitalBooks: () => Promise<void>;
   onToggleDigitalBookStatus: (book: DigitalBook) => Promise<void>;
   onDeleteDigitalBook: (bookId: string) => Promise<void>;
@@ -145,6 +154,7 @@ export function AdminStudioView({
   stocks,
   digitalBooks,
   notifications,
+  voices,
   likeCounts = {},
   siteSettings,
   isLoading,
@@ -169,6 +179,9 @@ export function AdminStudioView({
   onSaveNotification,
   onToggleNotificationActive,
   onDeleteNotification,
+  onSaveVoice,
+  onToggleVoiceActive,
+  onDeleteVoice,
   onRefreshDigitalBooks,
   onToggleDigitalBookStatus,
   onDeleteDigitalBook,
@@ -358,6 +371,7 @@ export function AdminStudioView({
     { id: 'stocks', label: '記事ストック', icon: Bookmark, count: stocks.length },
     { id: 'books', label: 'デジタル本', icon: BookOpen, count: digitalBooks.length },
     { id: 'notifications', label: 'お知らせ通知', icon: Bell, count: notifications.length },
+    { id: 'voices', label: '読者の声', icon: MessageSquareQuote, count: voices.length },
     { id: 'assistant', label: 'AIアシスタント', icon: Sparkles },
     { id: 'profile', label: 'ブログ設定', icon: Settings },
   ];
@@ -378,6 +392,10 @@ export function AdminStudioView({
     notifications: {
       title: 'お知らせ通知',
       description: 'ヘッダーの通知ベルに表示するお知らせを作成・管理します。',
+    },
+    voices: {
+      title: '読者の声',
+      description: 'ホーム（Q&Aの下）とお問い合わせページに流れる感想カードを管理します。',
     },
     assistant: {
       title: 'AIアシスタント',
@@ -838,6 +856,20 @@ export function AdminStudioView({
           onSaveNotification={onSaveNotification}
           onToggleActive={onToggleNotificationActive}
           onDeleteNotification={onDeleteNotification}
+        />
+      )}
+
+      {/* TAB: Reader Voices Manager */}
+      {studioTab === 'voices' && (
+        <AdminVoicesManager
+          voices={voices}
+          isLoading={isLoading}
+          actionBusyId={actionBusyId}
+          authorId={user.uid}
+          onSaveVoice={onSaveVoice}
+          onToggleActive={onToggleVoiceActive}
+          onDeleteVoice={onDeleteVoice}
+          onNotify={onNotify}
         />
       )}
 

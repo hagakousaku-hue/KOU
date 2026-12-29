@@ -297,6 +297,43 @@ export const NOTIFICATION_LIMITS = {
   linkUrlMax: 300,
 } as const;
 
+export interface VoiceItem {
+  id: string;
+  name: string;
+  role: string;
+  subText: string;
+  comment: string;
+  avatarImage: string;
+  socialUrl: string;
+  tags: string[];
+  isActive: boolean;
+  authorId: string;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface VoiceFormInput {
+  name: string;
+  role: string;
+  subText: string;
+  comment: string;
+  avatarImage: string;
+  socialUrl: string;
+  tags: string[];
+  isActive: boolean;
+}
+
+export const VOICE_LIMITS = {
+  nameMax: 60,
+  roleMax: 80,
+  subTextMax: 60,
+  commentMax: 800,
+  avatarImageMax: 1000,
+  socialUrlMax: 300,
+  tagsMaxCount: 4,
+  tagMaxLength: 30,
+} as const;
+
 export type ArticleStockStatus = 'idea' | 'writing' | 'ready';
 
 export const ARTICLE_STOCK_STATUS_LABELS: Record<ArticleStockStatus, string> = {

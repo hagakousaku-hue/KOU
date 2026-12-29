@@ -40,6 +40,13 @@ import {
 } from './lib/notifications';
 import { fetchSiteSettings, saveSiteSettings } from './lib/settings';
 import {
+  createVoice,
+  deleteVoice,
+  fetchAllVoicesAdmin,
+  toggleVoiceActive,
+  updateVoice,
+} from './lib/voices';
+import {
   createArticleStock,
   deleteArticleStock,
   fetchAllArticleStocksAdmin,
@@ -59,6 +66,8 @@ import {
   type NotificationFormInput,
   type NotificationItem,
   type SiteSettings,
+  type VoiceFormInput,
+  type VoiceItem,
 } from './types/blog';
 
 const THEME_KEY = 'monolith_theme_v1';
@@ -90,6 +99,7 @@ function AdminShell() {
   const [adminNotifications, setAdminNotifications] = useState<NotificationItem[]>(
     [],
   );
+  const [adminVoices, setAdminVoices] = useState<VoiceItem[]>([]);
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
   const [isLoadingAdmin, setIsLoadingAdmin] = useState(false);
 
@@ -101,6 +111,7 @@ function AdminShell() {
         tabParam === 'books' ||
         tabParam === 'stocks' ||
         tabParam === 'notifications' ||
+        tabParam === 'voices' ||
         tabParam === 'assistant' ||
         tabParam === 'profile'
       ) {
@@ -152,6 +163,7 @@ function AdminShell() {
         loadedNotifications,
         loadedStocks,
         loadedBooks,
+        loadedVoices,
       ] = await Promise.all([
         fetchAllArticlesAdmin(),
         fetchSiteSettings(),
@@ -159,6 +171,7 @@ function AdminShell() {
         fetchAllNotificationsAdmin().catch(() => [] as NotificationItem[]),
         fetchAllArticleStocksAdmin().catch(() => [] as ArticleStock[]),
         fetchAllDigitalBooksAdmin().catch(() => [] as DigitalBook[]),
+        fetchAllVoicesAdmin().catch(() => [] as VoiceItem[]),
       ]);
       setAdminArticles(list);
       setSiteSettings(loadedSettings);
@@ -166,6 +179,7 @@ function AdminShell() {
       setAdminNotifications(loadedNotifications);
       setAdminStocks(loadedStocks);
       setAdminDigitalBooks(loadedBooks);
+      setAdminVoices(loadedVoices);
     } finally {
       setIsLoadingAdmin(false);
     }
@@ -430,6 +444,47 @@ function AdminShell() {
     }
   };
 
+  const handleSaveVoice = async (
+    input: VoiceFormInput,
+    existingId?: string,
+  ) => {
+    if (!user) return;
+    if (existingId) {
+      await updateVoice(existingId, input);
+      showToast('読者の声を更新しました。');
+    } else {
+      await createVoice(input, user.uid);
+      showToast('読者の声を追加しました。');
+    }
+    await refreshAdminData();
+  };
+
+  const handleToggleVoiceActive = async (item: VoiceItem) => {
+    setActionBusyId(item.id);
+    try {
+      await toggleVoiceActive(item.id, !item.isActive);
+      await refreshAdminData();
+      showToast(
+        !item.isActive
+          ? '読者の声を公開表示にしました。'
+          : '読者の声を非公開にしました。',
+      );
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleDeleteVoice = async (id: string) => {
+    setActionBusyId(id);
+    try {
+      await deleteVoice(id);
+      await refreshAdminData();
+      showToast('読者の声を削除しました。');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
   const handleSaveStock = async (
     input: ArticleStockFormInput,
     existingId?: string,
@@ -644,6 +699,7 @@ function AdminShell() {
             stocks={adminStocks}
             digitalBooks={adminDigitalBooks}
             notifications={adminNotifications}
+            voices={adminVoices}
             likeCounts={likeCounts}
             siteSettings={siteSettings}
             isLoading={isLoadingAdmin}
@@ -675,6 +731,9 @@ function AdminShell() {
             onSaveNotification={handleSaveNotification}
             onToggleNotificationActive={handleToggleNotificationActive}
             onDeleteNotification={handleDeleteNotification}
+            onSaveVoice={handleSaveVoice}
+            onToggleVoiceActive={handleToggleVoiceActive}
+            onDeleteVoice={handleDeleteVoice}
             onRefreshDigitalBooks={refreshAdminData}
             onToggleDigitalBookStatus={handleToggleDigitalBookStatus}
             onDeleteDigitalBook={handleDeleteDigitalBook}
