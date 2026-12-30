@@ -304,7 +304,10 @@ function PublicBlogShell() {
         fetchAllArticleLikes().catch(() => null),
         fetchActiveNotifications().catch(() => null),
         fetchPublishedDigitalBooks().catch(() => null),
-        fetchActiveVoices().catch(() => null),
+        fetchActiveVoices().catch((err) => {
+          console.warn('Failed to load active voices:', err);
+          return null;
+        }),
       ]);
       if (list !== null) setPublishedArticles(list);
       if (loadedSettings !== null) setSiteSettings(loadedSettings);
@@ -357,7 +360,7 @@ function PublicBlogShell() {
       if (document.visibilityState === 'hidden') return;
       syncReadNotificationsFromStorage();
       const now = Date.now();
-      if (now - lastRefreshAt < 15000) return;
+      if (now - lastRefreshAt < 2000) return;
       lastRefreshAt = now;
       void refreshPublicBlogSilently();
     };
@@ -439,6 +442,7 @@ function PublicBlogShell() {
       `${window.location.pathname}?page=contact`,
     );
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    void refreshPublicBlogSilently();
   };
 
   const handleMarkNotificationRead = (id: string) => {

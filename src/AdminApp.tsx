@@ -171,7 +171,10 @@ function AdminShell() {
         fetchAllNotificationsAdmin().catch(() => [] as NotificationItem[]),
         fetchAllArticleStocksAdmin().catch(() => [] as ArticleStock[]),
         fetchAllDigitalBooksAdmin().catch(() => [] as DigitalBook[]),
-        fetchAllVoicesAdmin().catch(() => [] as VoiceItem[]),
+        fetchAllVoicesAdmin().catch((err) => {
+          console.warn('Failed to load admin voices:', err);
+          return [] as VoiceItem[];
+        }),
       ]);
       setAdminArticles(list);
       setSiteSettings(loadedSettings);
@@ -444,6 +447,14 @@ function AdminShell() {
     }
   };
 
+  const invalidateStorefrontCache = () => {
+    try {
+      sessionStorage.removeItem('kou_storefront_cache_v1');
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
   const handleSaveVoice = async (
     input: VoiceFormInput,
     existingId?: string,
@@ -456,6 +467,7 @@ function AdminShell() {
       await createVoice(input, user.uid);
       showToast('読者の声を追加しました。');
     }
+    invalidateStorefrontCache();
     await refreshAdminData();
   };
 
@@ -463,6 +475,7 @@ function AdminShell() {
     setActionBusyId(item.id);
     try {
       await toggleVoiceActive(item.id, !item.isActive);
+      invalidateStorefrontCache();
       await refreshAdminData();
       showToast(
         !item.isActive
@@ -478,6 +491,7 @@ function AdminShell() {
     setActionBusyId(id);
     try {
       await deleteVoice(id);
+      invalidateStorefrontCache();
       await refreshAdminData();
       showToast('読者の声を削除しました。');
     } finally {
